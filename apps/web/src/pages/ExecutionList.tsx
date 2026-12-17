@@ -101,7 +101,20 @@ export function ExecutionList({ agentId: propAgentId, onError, onExecutionClick 
             const display = isRetrying ? 'Retrying' : statusLabel(e.status);
             const cls = isRetrying ? 'badge-warn' : statusClass(e.status);
             return (
-              <tr key={e.id} onClick={() => onExecutionClick?.(e.id)} style={{ cursor: onExecutionClick ? 'pointer' : undefined }}>
+              <tr
+                key={e.id}
+                onClick={() => onExecutionClick?.(e.id)}
+                style={{ cursor: onExecutionClick ? 'pointer' : undefined }}
+                tabIndex={onExecutionClick ? 0 : undefined}
+                role={onExecutionClick ? 'link' : undefined}
+                onKeyDown={onExecutionClick ? (event) => {
+                  if (event.target !== event.currentTarget) return;
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    onExecutionClick(e.id);
+                  }
+                } : undefined}
+              >
                 <td><code>{e.id.slice(0, 8)}</code></td>
                 <td>{e.intent.type}</td>
                 <td>{e.intent.type === 'payment' ? `${e.intent.amount} ${(e.intent.assetDetails as { code?: string } | undefined)?.code ?? e.intent.asset}` : '-'}</td>
