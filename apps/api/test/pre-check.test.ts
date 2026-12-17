@@ -4,6 +4,7 @@ import {
   InMemoryExecutionStore,
 } from "@4evergent/database";
 import { ExecutionQueue, PreCheckResult, ExecutionResult } from "../src/execution-queue.js";
+import { StellarAdapter } from "@4evergent/agent-core";
 import type { ExecutionRecord } from "@4evergent/database";
 import type { AgentIntent } from "@4evergent/shared";
 
@@ -245,6 +246,93 @@ test("PRE-CHECK TEST 6: pre-check finds on-chain failed transaction → retry al
   assert.equal(updated?.submittedHash, null);
   // The pipeline must not have been called by retry() itself — it only re-queues.
   assert.equal(submitCount, 0);
+});
+
+// #419: TEST 5/6 above inject a mocked verdict, so they cannot catch a
+// regression in the Horizon-status-to-verdict mapping itself. The tests below
+// drive the real production wiring from apps/api/src/index.ts —
+// `preCheck = (txHash) => adapter.getTransactionStatus(txHash)` — with a
+// stubbed Horizon fetcher, so collapsing `failed` into `confirmed` in the
+// adapter (the #379 defect) fails here even though the mocked suite stays
+// green.
+function makeHorizonPreCheck(response: { status: number; body?: unknown }) {
+  const requestedUrls: string[] = [];
+  const fetcher = async (url: string) => {
+    requestedUrls.push(url);
+    return {
+      status: response.status,
+      ok: response.status >= 200 && response.status < 300,
+      json: async () => response.body ?? {},
+    };
+  };
+  const adapter = new StellarAdapter("https://horizon.example", fetcher as typeof globalThis.fetch);
+  return {
+    requestedUrls,
+    preCheck: (txHash: string) => adapter.getTransactionStatus(txHash),
+  };
+}
+
+async function retryWithHorizonResponse(
+  submittedHash: string,
+  response: { status: number; body?: unknown },
+) {
+  const store = new InMemoryExecutionStore();
+  let submitCount = 0;
+  const pipelineExecutor = async (record: ExecutionRecord): Promise<ExecutionResult> => {
+    submitCount++;
+    return {
+      record,
+      success: false,
+      status: "failed",
+      error: "transient error",
+      errorClass: "transient",
+    };
+  };
+  const { preCheck, requestedUrls } = makeHorizonPreCheck(response);
+  const queue = new ExecutionQueue(store, pipelineExecutor, async () => ({
+    accountId: () => "GACCOUNT",
+    sequenceNumber: () => "1",
+    incrementSequenceNumber: () => {},
+  }), {
+    preCheck,
+    retryPolicy: { maxRetries: 3, baseDelayMs: 10, maxDelayMs: 50 },
+  });
+  const execution = makeExecution({ status: "failed", submittedHash, attempt: 1, errorClass: "transient" });
+  await store.record(execution);
+  const retryResult = await queue.retry(execution.id, 3);
+  const updated = await store.get(execution.id);
+  return { retryResult, updated, submitCount, requestedUrls };
+}
+
+test("PRE-CHECK REAL MAPPING (#419): Horizon successful:true → confirmed verdict → NO retry", async () => {
+  const { retryResult, submitCount, requestedUrls } = await retryWithHorizonResponse(
+    "tx-real-confirmed",
+    { status: 200, body: { successful: true } },
+  );
+  assert.deepEqual(requestedUrls, ["https://horizon.example/transactions/tx-real-confirmed"]);
+  assert.equal(retryResult.status, "submitted");
+  assert.equal(submitCount, 0);
+});
+
+test("PRE-CHECK REAL MAPPING (#419): Horizon successful:false → failed verdict → retry allowed, distinguishable from confirmed", async () => {
+  const { retryResult, updated, submitCount, requestedUrls } = await retryWithHorizonResponse(
+    "tx-real-failed",
+    { status: 200, body: { successful: false } },
+  );
+  assert.deepEqual(requestedUrls, ["https://horizon.example/transactions/tx-real-failed"]);
+  // A failed transaction must not be treated as a confirmed one (#379):
+  // retry re-queues with a fresh transaction instead of blocking.
+  assert.equal(retryResult.status, "queued");
+  assert.equal(updated?.submittedHash, null);
+  assert.equal(submitCount, 0);
+});
+
+test("PRE-CHECK REAL MAPPING (#419): Horizon 404 → not_found and non-2xx → network_error verdicts", async () => {
+  const notFound = makeHorizonPreCheck({ status: 404 });
+  assert.equal(await notFound.preCheck("tx-missing"), "not_found");
+
+  const serverError = makeHorizonPreCheck({ status: 503 });
+  assert.equal(await serverError.preCheck("tx-ambiguous"), "network_error");
 });
 
 test("PRE-CHECK TEST 7: pre-check returns network error → NO blind retry", async () => {
