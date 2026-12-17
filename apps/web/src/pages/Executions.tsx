@@ -125,7 +125,12 @@ export default function Executions({ onExecutionClick }: { onExecutionClick?: (i
 
   return (
     <section>
-      <h1>Executions</h1>
+      <div className="page-header">
+        <div>
+          <h1>Executions</h1>
+          <p className="muted">Execution history and run status for your agents.</p>
+        </div>
+      </div>
 
       {queue && (
         <div className="cards" style={{ marginBottom: 'var(--space-md)' }}>

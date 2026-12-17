@@ -40,6 +40,21 @@ describe('Executions page', () => {
     expect(screen.getByText('Loading executions...')).toBeInTheDocument();
   });
 
+  it('renders the standard page header with title and subtitle', async () => {
+    mockListAllExecutions.mockResolvedValue({ executions: [] });
+    mockGetQueueStatus.mockResolvedValue({ running: false, byStatus: {} });
+    const { container } = render(<MemoryRouter><Executions /></MemoryRouter>);
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1, name: 'Executions' })).toBeInTheDocument();
+    });
+    const header = container.querySelector('.page-header');
+    expect(header).not.toBeNull();
+    expect(header?.querySelector('h1')?.textContent).toBe('Executions');
+    expect(header?.querySelector('p.muted')?.textContent).toBe(
+      'Execution history and run status for your agents.',
+    );
+  });
+
   it('renders empty state when no executions', async () => {
     mockListAllExecutions.mockResolvedValue({ executions: [] });
     mockGetQueueStatus.mockResolvedValue({ running: false, byStatus: {} });
