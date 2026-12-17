@@ -600,7 +600,7 @@ code.copyable:hover { text-decoration: underline; }
   color: var(--color-text-dim);
 }
 
-.empty-state h3 {
+.empty-state h2 {
   font-size: var(--text-lg);
   color: var(--color-text);
   margin-bottom: var(--space-xs);
