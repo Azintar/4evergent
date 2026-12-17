@@ -31,6 +31,7 @@
  *     traffic on a public interface by accident.
  */
 
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createApiServer, API_VERSION } from "./index.js";
@@ -52,6 +53,24 @@ export const DEFAULT_DATABASE_ANCHOR = path.resolve(
   "..",
   ".."
 );
+
+/**
+ * Load the repository-root `.env` file when it exists.
+ *
+ * Uses the built-in `process.loadEnvFile()` (Node >= 20.12) instead of the
+ * `--env-file-if-exists` CLI flag, which only exists on Node >= 22.9 — the
+ * documented Node floor for this repo is >= 22, so the flag crashed the
+ * start/dev scripts on Node 22.0-22.8. Variables already present in the
+ * environment take precedence over `.env` values, matching the flag's
+ * behavior. Returns true when a file was loaded.
+ */
+export function loadRootEnvFile(
+  envPath: string = path.join(DEFAULT_DATABASE_ANCHOR, ".env")
+): boolean {
+  if (!existsSync(envPath)) return false;
+  process.loadEnvFile(envPath);
+  return true;
+}
 
 /**
  * Resolve DATABASE_PATH against a stable anchor directory (defaults to the
@@ -491,5 +510,6 @@ const isDirectRun =
   import.meta.url === new URL(`file://${process.argv[1]}`).href;
 
 if (isDirectRun) {
+  loadRootEnvFile();
   void main();
 }
