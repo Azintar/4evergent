@@ -118,6 +118,21 @@ test("#367 a USDC payment without assetDetails resolves to the same canonical ke
   assert.equal(decision.rule, "maxTxAmount");
 });
 
+test("#367 a canonical CODE:ISSUER payment asset is capped and a malformed issuer is denied", async () => {
+  const engine = new PolicyEngine(RULES);
+  const capped = await engine.evaluate(payment("150", { asset: USDC }), "agent-1");
+  assert.equal(capped.result, "deny");
+  assert.equal(capped.rule, "maxTxAmount");
+
+  const malformedEngine = new PolicyEngine({ ...RULES, allowedAssets: [] });
+  const malformed = await malformedEngine.evaluate(
+    payment("1", { asset: `USDC:${TYPO_ISSUER}` }),
+    "agent-1",
+  );
+  assert.equal(malformed.result, "deny");
+  assert.equal(malformed.rule, "assetIdentity");
+});
+
 test("#367 an unresolvable bare non-native payment is denied instead of bypassing limits", async () => {
   const engine = new PolicyEngine({
     ...RULES,
