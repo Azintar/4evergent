@@ -217,4 +217,56 @@ describe('Approvals', () => {
     expect(screen.getByText('agent-deleted-9999')).toBeInTheDocument();
     expect(mockApi.listAllAgents).toHaveBeenCalledTimes(1);
   });
+
+  // #329: decided approvals must be reviewable via a status filter; the
+  // default view stays pending.
+  test('defaults to pending and refetches with the new status on filter change', async () => {
+    mockApi.listApprovals.mockResolvedValue({ approvals: [], hasMore: false, total: 0 });
+    render(<MemoryRouter><Approvals /></MemoryRouter>);
+
+    await waitFor(() => {
+      expect(mockApi.listApprovals).toHaveBeenCalledWith('pending_approval', 50, 0);
+    });
+    expect(await screen.findByText(/No pending approvals/i)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/Status:/i), { target: { value: 'approved' } });
+
+    await waitFor(() => {
+      expect(mockApi.listApprovals).toHaveBeenCalledWith('approved', 50, 0);
+    });
+    expect(await screen.findByText(/No approved approvals/i)).toBeInTheDocument();
+  });
+
+  test('decided approvals render with their decision metadata and no actions', async () => {
+    const approved = {
+      ...makeApproval('decided', 'agent-decided', '25'),
+      status: 'approved',
+      approvedAt: '2026-01-02T03:04:05Z',
+      approver: 'operator-1',
+    };
+    mockApi.listApprovals
+      .mockResolvedValueOnce({ approvals: [], hasMore: false, total: 0 })
+      .mockResolvedValueOnce({ approvals: [approved], hasMore: false, total: 1 });
+    render(<MemoryRouter><Approvals /></MemoryRouter>);
+
+    await screen.findByText(/No pending approvals/i);
+    fireEvent.change(screen.getByLabelText(/Status:/i), { target: { value: 'approved' } });
+
+    const row = await screen.findByText('agent-decided').then((el) => el.closest('tr')!);
+    expect(within(row).getByText(/Approved .* by operator-1/)).toBeInTheDocument();
+    expect(within(row).queryByText('Approve')).not.toBeInTheDocument();
+    expect(within(row).queryByText('Reject')).not.toBeInTheDocument();
+  });
+
+  test('empty state is specific to the selected status', async () => {
+    mockApi.listApprovals.mockResolvedValue({ approvals: [], hasMore: false, total: 0 });
+    render(<MemoryRouter><Approvals /></MemoryRouter>);
+
+    await screen.findByText(/No pending approvals/i);
+    fireEvent.change(screen.getByLabelText(/Status:/i), { target: { value: 'rejected' } });
+    expect(await screen.findByText(/No rejected approvals/i)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/Status:/i), { target: { value: 'expired' } });
+    expect(await screen.findByText(/No expired approvals/i)).toBeInTheDocument();
+  });
 });
