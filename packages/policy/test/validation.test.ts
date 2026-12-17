@@ -1,6 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { normalizePolicyRules, validatePolicyRules } from "../src/validation.js";
+import {
+  isValidStellarEd25519PublicKey,
+  normalizePolicyRules,
+  validatePolicyRules,
+} from "../src/validation.js";
 
 test("validatePolicyRules rejects non-object input", () => {
   for (const input of [null, "not an object", []]) {
@@ -126,4 +130,74 @@ test("normalizePolicyRules fills defaults for an empty object", () => {
 test("normalizePolicyRules keeps the approval threshold aliases in sync", () => {
   assert.equal(normalizePolicyRules({ approvalThreshold: "7" }).requireHumanApprovalForAmountAbove, "7");
   assert.equal(normalizePolicyRules({ requireHumanApprovalForAmountAbove: "9" }).approvalThreshold, "9");
+});
+
+test("validatePolicyRules rejects non-object maxTxAmount and dailySpendingLimit", () => {
+  for (const maxTxAmount of ["100", null, 100]) {
+    const result = validatePolicyRules({ maxTxAmount });
+    assert.equal(result.valid, false);
+    assert.ok(result.errors.includes("maxTxAmount must be an object"), result.errors.join("\n"));
+  }
+  for (const dailySpendingLimit of ["500", null, 500]) {
+    const result = validatePolicyRules({ dailySpendingLimit });
+    assert.equal(result.valid, false);
+    assert.ok(
+      result.errors.includes("dailySpendingLimit must be an object"),
+      result.errors.join("\n")
+    );
+  }
+});
+
+test("validatePolicyRules rejects non-string/number limit values", () => {
+  const maxResult = validatePolicyRules({ maxTxAmount: { XLM: true } });
+  assert.equal(maxResult.valid, false);
+  assert.ok(
+    maxResult.errors.includes("maxTxAmount.XLM must be a string or number"),
+    maxResult.errors.join("\n")
+  );
+
+  const dailyResult = validatePolicyRules({ dailySpendingLimit: { XLM: {} } });
+  assert.equal(dailyResult.valid, false);
+  assert.ok(
+    dailyResult.errors.includes("dailySpendingLimit.XLM must be a string or number"),
+    dailyResult.errors.join("\n")
+  );
+});
+
+test("validatePolicyRules checks requireHumanApprovalForAmountAbove", () => {
+  const wrongType = validatePolicyRules({ requireHumanApprovalForAmountAbove: true });
+  assert.equal(wrongType.valid, false);
+  assert.ok(
+    wrongType.errors.includes("requireHumanApprovalForAmountAbove must be a string or number"),
+    wrongType.errors.join("\n")
+  );
+
+  for (const value of [-1, "not-a-number"]) {
+    const result = validatePolicyRules({ requireHumanApprovalForAmountAbove: value });
+    assert.equal(result.valid, false);
+    assert.ok(
+      result.errors.includes(
+        `requireHumanApprovalForAmountAbove must be a non-negative number, got ${value}`
+      ),
+      result.errors.join("\n")
+    );
+  }
+
+  const zero = validatePolicyRules({ requireHumanApprovalForAmountAbove: 0 });
+  assert.ok(
+    !zero.errors.some((error) => error.startsWith("requireHumanApprovalForAmountAbove")),
+    zero.errors.join("\n")
+  );
+});
+
+test("isValidStellarEd25519PublicKey rejects non-base32 and wrong-version keys", () => {
+  const valid = "GDI73WJ4SX7LOG3XZDJC3KCK6ED6E5NBYK2JUBQSPBCNNWEG3ZN7T75U";
+  assert.equal(isValidStellarEd25519PublicKey(valid), true);
+
+  // 56 chars starting with G, but '1' is outside the base32 alphabet.
+  assert.equal(isValidStellarEd25519PublicKey(`G1${"A".repeat(54)}`), false);
+
+  // 56 base32 chars starting with G, but the second char pushes the decoded
+  // version byte away from the Ed25519 public-key version byte.
+  assert.equal(isValidStellarEd25519PublicKey(`GZ${"A".repeat(54)}`), false);
 });

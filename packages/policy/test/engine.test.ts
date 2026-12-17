@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PolicyEngine } from "../src/engine.js";
+import { normalizePolicyRules } from "../src/validation.js";
 import type { AgentIntent } from "@4evergent/shared";
 
 const baseIntent = (overrides: Record<string, unknown>): AgentIntent =>
@@ -265,4 +266,17 @@ test("requireHumanApprovalForAmountAbove: below allows, at/above requires approv
   assert.equal(at.rule, "approvalThreshold");
   const above = await engine.evaluate(baseIntent({ amount: "100" }), "GAGENT");
   assert.equal(above.result, "requires_approval");
+});
+
+test("evaluate resolves agent-specific rules via getRules, falling back to defaults on null", async () => {
+  const agentRules = new PolicyEngine({ maxTxAmount: { XLM: "1000" } }, undefined, async () =>
+    normalizePolicyRules({ maxTxAmount: { XLM: "5" } })
+  );
+  const denied = await agentRules.evaluate(baseIntent({ amount: "10" }), "GAGENT");
+  assert.equal(denied.result, "deny");
+  assert.match(denied.reason, /max_tx_amount/);
+
+  const fallback = new PolicyEngine({ maxTxAmount: { XLM: "1000" } }, undefined, async () => null);
+  const allowed = await fallback.evaluate(baseIntent({ amount: "10" }), "GAGENT");
+  assert.equal(allowed.result, "allow");
 });
