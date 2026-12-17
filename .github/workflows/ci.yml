@@ -12,6 +12,10 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+  # Weekly scheduled run (Mondays 06:17 UTC) re-validates main against the
+  # current Node 22.x / runner image so toolchain drift is caught between pushes.
+  schedule:
+    - cron: "17 6 * * 1"
 
 permissions:
   contents: read
