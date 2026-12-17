@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
+import userEvent from '@testing-library/user-event';
 import { ExecutionList } from '../ExecutionList';
 import type { ExecutionRecord } from '../../types';
 
@@ -155,6 +156,60 @@ describe('ExecutionList component', () => {
     // Clicking row triggers onExecutionClick
     fireEvent.click(screen.getByText('exec-123'));
     expect(onExecutionClick).toHaveBeenCalledWith('exec-12345678-abcd');
+  });
+
+  it('keyboard: Enter and Space activate a focusable row like a click', async () => {
+    const user = userEvent.setup();
+    const onExecutionClick = vi.fn();
+    mockListAgentExecutions.mockResolvedValue({
+      executions: [execution('exec-keyboard-1', '10')],
+      hasMore: false,
+    });
+
+    render(
+      <MemoryRouter>
+        <ExecutionList agentId="agent-1" onExecutionClick={onExecutionClick} />
+      </MemoryRouter>
+    );
+
+    const row = await screen.findByRole('link', { name: /exec-key/ });
+    expect(row.tagName).toBe('TR');
+    expect(row).toHaveAttribute('tabindex', '0');
+
+    await user.tab();
+    expect(row).toHaveFocus();
+
+    await user.keyboard('{Enter}');
+    expect(onExecutionClick).toHaveBeenCalledTimes(1);
+    expect(onExecutionClick).toHaveBeenLastCalledWith('exec-keyboard-1');
+
+    await user.keyboard(' ');
+    expect(onExecutionClick).toHaveBeenCalledTimes(2);
+    expect(onExecutionClick).toHaveBeenLastCalledWith('exec-keyboard-1');
+  });
+
+  it('keyboard: rows without an onExecutionClick handler are not focusable', async () => {
+    const user = userEvent.setup();
+    mockListAgentExecutions.mockResolvedValue({
+      executions: [execution('exec-no-handler', '10')],
+      hasMore: false,
+    });
+
+    render(
+      <MemoryRouter>
+        <ExecutionList agentId="agent-1" />
+      </MemoryRouter>
+    );
+
+    const idCell = await screen.findByText('exec-no-');
+    const row = idCell.closest('tr');
+    expect(row).not.toBeNull();
+    expect(row).not.toHaveAttribute('tabindex');
+    expect(row).not.toHaveAttribute('role');
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+
+    await user.tab();
+    expect(row).not.toHaveFocus();
   });
 
   it('displays Retrying status for transient failed executions', async () => {
