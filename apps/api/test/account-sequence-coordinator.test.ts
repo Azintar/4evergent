@@ -6,22 +6,28 @@ test("COORDINATOR: same account serialized, different accounts concurrent", asyn
   const coordinator = new AccountSequenceCoordinator();
   const events: string[] = [];
 
+  // A is gated on a barrier only this test releases, so A cannot finish
+  // until the test has observed who else was able to start. Overlap is
+  // then an event-order fact, not a sleep-duration window.
+  let releaseA!: () => void;
+  const aGate = new Promise<void>((resolve) => {
+    releaseA = resolve;
+  });
+
   // Same account: should be serialized
   const taskA = async () => {
     events.push("A-start");
-    await new Promise((r) => setTimeout(r, 20));
+    await aGate;
     events.push("A-end");
   };
   const taskB = async () => {
     events.push("B-start");
-    await new Promise((r) => setTimeout(r, 5));
     events.push("B-end");
   };
 
-  // Different accounts: should overlap
+  // Different account: should overlap with the gated A
   const taskC = async () => {
     events.push("C-start");
-    await new Promise((r) => setTimeout(r, 5));
     events.push("C-end");
   };
 
@@ -29,17 +35,36 @@ test("COORDINATOR: same account serialized, different accounts concurrent", asyn
   const promiseB = coordinator.runExclusive("G_ACCOUNT_SAME", taskB);
   const promiseC = coordinator.runExclusive("G_ACCOUNT_DIFFERENT", taskC);
 
-  // C should be able to run concurrently with A
+  // Yield one event-loop turn so every task the coordinator is willing to
+  // run has started, then snapshot the in-flight state while A is still
+  // gated. Releasing the gate before asserting keeps a broken coordinator
+  // failing on the assertions below instead of hanging on the barrier.
+  await new Promise((r) => setImmediate(r));
+  const whileAGated = [...events];
+  releaseA();
   await Promise.all([promiseA, promiseB, promiseC]);
 
-  // A must complete before B starts (same account)
+  // C started while A was still running (different account: concurrent),
+  // and B had not started yet (same account as A: serialized).
+  assert.ok(
+    whileAGated.includes("C-start"),
+    `C must start while A is gated, got: ${whileAGated.join(",")}`
+  );
+  assert.ok(
+    !whileAGated.includes("A-end"),
+    `A must still be gated at snapshot, got: ${whileAGated.join(",")}`
+  );
+  assert.ok(
+    !whileAGated.includes("B-start"),
+    `B must not start while A is gated, got: ${whileAGated.join(",")}`
+  );
+
+  // Final event order agrees: C before A-end, A-end before B-start.
   const aEndIdx = events.indexOf("A-end");
   const bStartIdx = events.indexOf("B-start");
-  assert.ok(aEndIdx < bStartIdx, `A must end before B starts, got: ${events.join(",")}`);
-
-  // C should overlap with A (different account)
   const cStartIdx = events.indexOf("C-start");
   assert.ok(cStartIdx < aEndIdx, `C must start before A ends, got: ${events.join(",")}`);
+  assert.ok(aEndIdx < bStartIdx, `A must end before B starts, got: ${events.join(",")}`);
 });
 
 test("COORDINATOR: max concurrent for same account is 1", async () => {
@@ -83,24 +108,47 @@ test("COORDINATOR: failure releases lock", async () => {
 
 test("COORDINATOR: different accounts run concurrently", async () => {
   const coordinator = new AccountSequenceCoordinator();
-  const startTimes: Record<string, number> = {};
+  let inFlight = 0;
+  let maxInFlight = 0;
 
-  const makeTask = (account: string) => async () => {
-    startTimes[account] = Date.now();
-    await new Promise((r) => setTimeout(r, 20));
+  // Each task stays in flight until all three have arrived, so reaching
+  // maxInFlight === 3 proves the three accounts overlapped — no start-time
+  // window is involved.
+  let releaseGate!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    releaseGate = resolve;
+  });
+
+  const makeTask = () => async () => {
+    inFlight++;
+    maxInFlight = Math.max(maxInFlight, inFlight);
+    if (inFlight === 3) {
+      releaseGate();
+    }
+    await gate;
+    inFlight--;
   };
 
-  const _start = Date.now();
-  await Promise.all([
-    coordinator.runExclusive("G_ACC_1", makeTask("G_ACC_1")),
-    coordinator.runExclusive("G_ACC_2", makeTask("G_ACC_2")),
-    coordinator.runExclusive("G_ACC_3", makeTask("G_ACC_3")),
-  ]);
+  const promises = [
+    coordinator.runExclusive("G_ACC_1", makeTask()),
+    coordinator.runExclusive("G_ACC_2", makeTask()),
+    coordinator.runExclusive("G_ACC_3", makeTask()),
+  ];
 
-  // All should have started within a small window (concurrent)
-  const times = Object.values(startTimes);
-  const maxDiff = Math.max(...times) - Math.min(...times);
-  assert.ok(maxDiff < 10, `Expected concurrent start, got diff ${maxDiff}ms`);
+  // Yield one event-loop turn so every task the coordinator is willing to
+  // run has entered, then release the gate unconditionally: if the
+  // coordinator serialized different accounts, only the first task is in
+  // flight and this lets the queue drain so the assertion below fails
+  // instead of the test hanging on the barrier.
+  await new Promise((r) => setImmediate(r));
+  releaseGate();
+  await Promise.all(promises);
+
+  assert.equal(
+    maxInFlight,
+    3,
+    `Expected all 3 accounts in flight at once, got max ${maxInFlight}`
+  );
 });
 
 test("COORDINATOR: FIFO order for same account", async () => {
