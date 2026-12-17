@@ -116,4 +116,14 @@ describe('ActivityDetail', () => {
     });
     expect(screen.getByText('Transaction failed: insufficient funds')).toBeInTheDocument();
   });
+
+  it('renders LifecycleTrail at the step matching activity status', async () => {
+    mockApi.activityDetail.mockResolvedValue({ activity: makeActivity() });
+    const { container } = renderDetail();
+    await waitFor(() => {
+      expect(screen.getByRole('region', { name: 'Intent lifecycle' })).toBeInTheDocument();
+    });
+    const current = container.querySelector('.lifecycle-step.current');
+    expect(current).toHaveTextContent('Confirmation');
+  });
 });

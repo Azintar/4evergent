@@ -4,7 +4,7 @@ import { api } from '../api';
 import { useAgentNames, resolveAgentName } from '../agentNames';
 import { describeApiError } from '../apiErrors';
 import type { ActivityRecord, ExecutionRecord } from '../types';
-import { AgentName, Skeleton, EmptyState, IntentAmount, DetailCard, Section, StatusBadge, Address } from '../components';
+import { AgentName, Skeleton, EmptyState, IntentAmount, DetailCard, Section, StatusBadge, Address, LifecycleTrail, getLifecycleState } from '../components';
 
 export default function ActivityDetail() {
   const { agentId, activityId } = useParams<{ agentId: string; activityId: string }>();
@@ -49,6 +49,7 @@ export default function ActivityDetail() {
   );
 
   const policyDecision = activity.policyDecision;
+  const lifecycle = getLifecycleState({ kind: 'activity', record: activity });
 
   return (
     <section>
@@ -61,6 +62,8 @@ export default function ActivityDetail() {
         </div>
         <button className="btn btn-ghost btn-sm" onClick={() => navigate(-1)}>← Back</button>
       </div>
+
+      <LifecycleTrail activeStep={lifecycle.activeStep} failed={lifecycle.failed} />
 
       <div className="detail-grid">
         <DetailCard title="Activity ID"><code>{activity.id}</code></DetailCard>

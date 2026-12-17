@@ -4,7 +4,7 @@ import { api } from '../api';
 import { useAgentNames, resolveAgentName } from '../agentNames';
 import { describeApiError } from '../apiErrors';
 import type { ExecutionRecord, ExecutionStatus } from '../types';
-import { AgentName, Skeleton, EmptyState, DetailCard, IntentAmount } from '../components';
+import { AgentName, Skeleton, EmptyState, DetailCard, IntentAmount, LifecycleTrail, getLifecycleState } from '../components';
 
 function statusLabel(status: ExecutionStatus): string {
   switch (status) {
@@ -74,6 +74,7 @@ export default function ExecutionDetail() {
   );
 
   const desc = statusDescription(execution.status);
+  const lifecycle = getLifecycleState({ kind: 'execution', record: execution });
   const canRetry = execution.status === 'failed' || execution.status === 'dead_letter';
   const canCancel = execution.status === 'queued' || execution.status === 'executing';
   const isProcessing = actionLoading !== null;
@@ -133,6 +134,8 @@ export default function ExecutionDetail() {
         </div>
         <Link to="/executions" className="btn btn-ghost btn-sm">← Executions</Link>
       </div>
+
+      <LifecycleTrail activeStep={lifecycle.activeStep} failed={lifecycle.failed} />
 
       <div className="detail-grid">
         <DetailCard title="Status">

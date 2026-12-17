@@ -143,6 +143,7 @@ describe('ApprovalDetail', () => {
     renderDetail();
     const trigger = await screen.findByRole('button', { name: 'Approve' });
     fireEvent.click(trigger);
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Confirm approval' })).getByRole('button', { name: 'Confirm' }));
     await waitFor(() => {
       expect(screen.getByText('agent is paused; cannot approve intent')).toBeInTheDocument();
     });
@@ -195,6 +196,72 @@ describe('ApprovalDetail', () => {
     const approve = screen.getByRole('button', { name: 'Approve' });
     expect(approve).toBeEnabled();
     fireEvent.click(approve);
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Confirm approval' })).getByRole('button', { name: 'Confirm' }));
     await waitFor(() => expect(mockApi.approve).toHaveBeenCalledWith('aprv-1'));
+  });
+
+  it('requires confirmation via Modal showing summary before calling api.approve', async () => {
+    const approval = makeApproval();
+    mockApi.approvalDetail.mockResolvedValueOnce({ approval })
+      .mockResolvedValue({ approval: { ...approval, status: 'approved' } });
+    mockApi.approve.mockResolvedValue({});
+    renderDetail();
+
+    const trigger = await screen.findByRole('button', { name: 'Approve' });
+    fireEvent.click(trigger);
+
+    const dialog = screen.getByRole('dialog', { name: 'Confirm approval' });
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
+    expect(within(dialog).getByText('agent-a')).toBeInTheDocument();
+    expect(within(dialog).getByText('payment')).toBeInTheDocument();
+    expect(within(dialog).getByText('50 XLM')).toBeInTheDocument();
+    expect(within(dialog).getByText('GXXX')).toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(mockApi.approve).not.toHaveBeenCalled();
+
+    fireEvent.click(trigger);
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Confirm approval' })).getByRole('button', { name: 'Confirm' }));
+    await waitFor(() => expect(mockApi.approve).toHaveBeenCalledWith('aprv-1'));
+  });
+
+  it('renders decision fields for an approved approval and omits them for a pending approval', async () => {
+    const pending = makeApproval();
+    mockApi.approvalDetail.mockResolvedValueOnce({ approval: pending });
+    const { unmount } = renderDetail();
+
+    await screen.findByText('agent-a');
+    expect(screen.queryByText('Approver')).not.toBeInTheDocument();
+    expect(screen.queryByText('Approved At')).not.toBeInTheDocument();
+    expect(screen.queryByText('Rejected At')).not.toBeInTheDocument();
+    expect(screen.queryByText('Transaction Hash')).not.toBeInTheDocument();
+    unmount();
+
+    const approved = {
+      ...makeApproval(),
+      status: 'approved',
+      approver: 'operator-1',
+      approvedAt: '2026-01-02T03:04:05Z',
+      txHash: 'abcdef1234567890abcdef1234567890',
+    };
+    mockApi.approvalDetail.mockResolvedValueOnce({ approval: approved });
+    renderDetail();
+
+    expect(await screen.findByText('Approver')).toBeInTheDocument();
+    expect(screen.getByText('operator-1')).toBeInTheDocument();
+    expect(screen.getByText('Approved At')).toBeInTheDocument();
+    expect(screen.getByText('Transaction Hash')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Copy address abcdef1234567890abcdef1234567890' })).toBeInTheDocument();
+  });
+
+  it('renders LifecycleTrail with Approval as the active step', async () => {
+    mockApi.approvalDetail.mockResolvedValue({ approval: makeApproval() });
+    const { container } = renderDetail();
+    await waitFor(() => {
+      expect(screen.getByRole('region', { name: 'Intent lifecycle' })).toBeInTheDocument();
+    });
+    const current = container.querySelector('.lifecycle-step.current');
+    expect(current).toHaveTextContent('Approval');
   });
 });
