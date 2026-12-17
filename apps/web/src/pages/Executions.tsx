@@ -139,8 +139,8 @@ export default function Executions({ onExecutionClick }: { onExecutionClick?: (i
       )}
 
       <div className="filter-bar">
-        <label>Status:</label>
-        <select value={filter} onChange={(e) => setFilter(e.target.value as StatusFilter)}>
+        <label htmlFor="executions-status-filter">Status:</label>
+        <select id="executions-status-filter" value={filter} onChange={(e) => setFilter(e.target.value as StatusFilter)}>
           {FILTER_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
       </div>
