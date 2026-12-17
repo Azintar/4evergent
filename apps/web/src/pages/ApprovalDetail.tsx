@@ -99,7 +99,7 @@ export default function ApprovalDetail() {
         <DetailCard title="Agent"><AgentName agentId={approval.agentId} agentNames={agentNames} showId /></DetailCard>
         <DetailCard title="Activity"><code>{approval.activityId.slice(0, 8)}</code></DetailCard>
         <DetailCard title="Intent Type">{approval.intent.type}</DetailCard>
-        <DetailCard title="Amount">{approval.intent.amount || '-'}</DetailCard>
+        <DetailCard title="Amount"><span className="amount">{approval.intent.amount || '-'}</span></DetailCard>
         <DetailCard title="Asset">{approval.intent.asset || ''}</DetailCard>
         <DetailCard title="Destination">{approval.intent.destination ?? '-'}</DetailCard>
         <DetailCard title="Policy Decision"><span className="muted">{approval.policyDecision.reason}</span></DetailCard>

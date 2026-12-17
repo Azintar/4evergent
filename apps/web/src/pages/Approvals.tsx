@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { useAgentNames } from '../agentNames';
 import type { ApprovalRecord } from '../types';
-import { AgentName, ConfirmationModal, Skeleton, EmptyState, PaginationFooter } from '../components';
+import { AgentName, ConfirmationModal, Skeleton, EmptyState, IntentAmount, PaginationFooter } from '../components';
 
 const PAGE_SIZE = 50;
 
@@ -85,7 +85,7 @@ export default function Approvals() {
       <div className="table-wrapper">
         <table className="table">
           <thead>
-            <tr><th>Approval</th><th>Agent</th><th>Intent</th><th>Amount</th><th>Asset</th><th>Expires</th><th>Actions</th></tr>
+            <tr><th>Approval</th><th>Agent</th><th>Intent</th><th>Amount</th><th>Expires</th><th>Actions</th></tr>
           </thead>
           <tbody>
             {approvals.map((a) => (
@@ -93,8 +93,7 @@ export default function Approvals() {
                 <td><Link to={`/approvals/${a.id}`} className="table-row-link">{a.id.slice(0, 8)}</Link></td>
                 <td><AgentName agentId={a.agentId} agentNames={agentNames} /></td>
                 <td>{a.intent.type}</td>
-                <td>{a.intent.amount || '-'}</td>
-                <td>{a.intent.asset || ''}</td>
+                <td><IntentAmount intent={a.intent} /></td>
                 <td>{a.expiresAt ? new Date(a.expiresAt).toLocaleString() : 'no expiry'}</td>
                 <td>
                   {(() => {
