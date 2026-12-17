@@ -33,6 +33,3 @@ export { TestnetLocalSigner } from "./testnet-local-signer.js";
 export { validateStellarNetwork, isLiveSubmitEnabled, TESTNET_HORIZON_URL, TESTNET_SOROBAN_RPC_URL, TESTNET_PASSPHRASE } from "./network-guard.js";
 export type { NetworkValidationResult } from "./network-guard.js";
 
-// Policy resolver (Phase 28A)
-export { createPolicyResolver } from "./policy-resolver.js";
-export type { PolicyResolver } from "./policy-resolver.js";
