@@ -27,7 +27,8 @@ cp .env.example .env
 ```
 
 The API server loads `.env` from the repository root automatically
-(`node --env-file-if-exists`) when started via `pnpm --filter @4evergent/api start`
+(via Node's built-in `process.loadEnvFile()`, available on every Node >= 22)
+when started via `pnpm --filter @4evergent/api start`
 or `pnpm --filter @4evergent/api dev`. Real environment variables always take
 precedence over `.env` values. `.env` is gitignored — never commit it.
 

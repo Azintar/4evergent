@@ -165,7 +165,7 @@ pnpm --filter @4evergent/api dev
 pnpm dev:watch
 ```
 
-`pnpm --filter @4evergent/api dev` runs `tsx watch` against `apps/api/src/server.ts`, so the API restart is driven by source changes (equivalent to editing → rebuilding → restarting, but automatic). The script runs the API from source and therefore does **not** require `apps/api` to be built first, but the workspace packages it imports (`@4evergent/shared`, `@4evergent/agent-core`, `@4evergent/policy`, `@4evergent/stellar`, `@4evergent/database`) are resolved from their compiled `dist/` output — run `pnpm build` once first (or `pnpm dev`, which recompiles those packages in watch mode). Like `start`, the watch script loads `.env` from the repo root when present via `--env-file-if-exists`.
+`pnpm --filter @4evergent/api dev` runs `tsx watch` against `apps/api/src/server.ts`, so the API restart is driven by source changes (equivalent to editing → rebuilding → restarting, but automatic). The script runs the API from source and therefore does **not** require `apps/api` to be built first, but the workspace packages it imports (`@4evergent/shared`, `@4evergent/agent-core`, `@4evergent/policy`, `@4evergent/stellar`, `@4evergent/database`) are resolved from their compiled `dist/` output — run `pnpm build` once first (or `pnpm dev`, which recompiles those packages in watch mode). Like `start`, the server loads `.env` from the repo root when present (via the built-in `process.loadEnvFile()`, so any Node >= 22 works).
 
 ### Run the dashboard
 
