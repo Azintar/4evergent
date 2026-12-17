@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { useAgentNames } from '../agentNames';
 import type { ActivityRecord } from '../types';
@@ -87,7 +87,14 @@ export default function Activity() {
                 className="table-row-link"
                 onClick={() => navigate(`/agents/${r.agentId}/activity/${r.id}`)}
               >
-                <td><code>{r.id.slice(0, 8)}</code></td>
+                <td>
+                  <Link
+                    to={`/agents/${r.agentId}/activity/${r.id}`}
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    <code>{r.id.slice(0, 8)}</code>
+                  </Link>
+                </td>
                 <td><AgentName agentId={r.agentId} agentNames={agentNames} /></td>
                 <td>{r.intent.type}</td>
                 <td><IntentAmount intent={r.intent} /></td>

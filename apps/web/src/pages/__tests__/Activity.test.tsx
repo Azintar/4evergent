@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Routes, Route } from 'react-router-dom';
+import userEvent from '@testing-library/user-event';
 import Activity from '../Activity';
 
 const mockListActivity = vi.fn();
@@ -114,6 +115,46 @@ describe('Activity page', () => {
     });
     expect(screen.getByText('submitted')).toBeInTheDocument();
     expect(screen.getByText('payment')).toBeInTheDocument();
+  });
+
+  it('keyboard: Tab reaches the activity ID link and Enter opens the detail', async () => {
+    const user = userEvent.setup();
+    mockListActivity.mockResolvedValue({
+      activity: [
+        {
+          id: 'act-12345678',
+          agentId: 'agent-a',
+          ownerId: 'owner-a',
+          intent: { type: 'payment', asset: 'XLM', amount: '10', destination: 'G...', reason: 'test' },
+          policyDecision: { result: 'allow', reason: 'ok', rule: 'test', intent: {} as any },
+          authorizationStatus: null,
+          simulationResult: null,
+          txHash: null,
+          status: 'submitted',
+          error: null,
+          createdAt: '2026-01-01T00:00:00Z',
+          updatedAt: '2026-01-01T00:00:00Z',
+        },
+      ],
+      hasMore: false,
+    });
+    render(
+      <MemoryRouter initialEntries={['/activity']}>
+        <Routes>
+          <Route path="/activity" element={<Activity />} />
+          <Route path="/agents/:agentId/activity/:activityId" element={<div>Activity detail opened</div>} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    const link = await screen.findByRole('link', { name: 'act-1234' });
+    expect(link).toHaveAttribute('href', '/agents/agent-a/activity/act-12345678');
+
+    await user.tab();
+    expect(link).toHaveFocus();
+
+    await user.keyboard('{Enter}');
+    expect(await screen.findByText('Activity detail opened')).toBeInTheDocument();
   });
 
   it('renders agent display names for known agents and falls back to raw ID for unknown agents', async () => {

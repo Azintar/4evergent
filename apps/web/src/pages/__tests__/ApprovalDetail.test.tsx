@@ -58,6 +58,17 @@ describe('ApprovalDetail', () => {
     expect(screen.getByText('agent-a')).toBeInTheDocument();
   });
 
+  it('renders the Amount card in the shared amount style and leaves the Asset card unchanged', async () => {
+    mockApi.approvalDetail.mockResolvedValue({ approval: makeApproval() });
+    renderDetail();
+
+    const amountCard = (await screen.findByText('Amount')).closest('.detail-card') as HTMLElement;
+    expect(within(amountCard).getByText('50')).toHaveClass('amount');
+
+    const assetCard = screen.getByText('Asset').closest('.detail-card') as HTMLElement;
+    expect(within(assetCard).getByText('XLM')).not.toHaveClass('amount');
+  });
+
   it('rejects only after confirming the pending approval', async () => {
     const approval = makeApproval();
     mockApi.approvalDetail.mockResolvedValueOnce({ approval })

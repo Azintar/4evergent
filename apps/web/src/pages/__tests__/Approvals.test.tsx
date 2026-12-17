@@ -62,6 +62,35 @@ describe('Approvals', () => {
     expect(within(row).getByText('payment')).toBeInTheDocument();
   });
 
+  test('renders payment amounts via the shared amount style and a dash for non-payment intents, without an Asset column', async () => {
+    const nonPayment = {
+      ...makeApproval('trustline', 'agent-trustline', ''),
+      intent: { type: 'trustline', assetCode: 'USDC', issuer: 'GXXX', reason: 'test' },
+    };
+    mockApi.listApprovals.mockResolvedValue({
+      approvals: [makeApproval('amount', 'agent-amount', '50.00'), nonPayment],
+    });
+    render(<MemoryRouter><Approvals /></MemoryRouter>);
+
+    const paymentRow = await screen.findByText('agent-amount').then((el) => el.closest('tr')!);
+    const amount = within(paymentRow).getByText('50.00 XLM');
+    expect(amount).toHaveClass('amount');
+    expect(within(paymentRow).getAllByRole('cell')).toHaveLength(6);
+
+    const nonPaymentRow = screen.getByText('agent-trustline').closest('tr')!;
+    expect(within(nonPaymentRow).getByText('-')).toHaveClass('muted');
+    expect(within(nonPaymentRow).getAllByRole('cell')).toHaveLength(6);
+
+    expect(screen.getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
+      'Approval',
+      'Agent',
+      'Intent',
+      'Amount',
+      'Expires',
+      'Actions',
+    ]);
+  });
+
   test('approve button calls api.approve without raw XDR', async () => {
     mockApi.listApprovals.mockResolvedValue({ approvals: [makeApproval('2', 'agent-b', '10')] });
     mockApi.approve.mockResolvedValue({ approvalId: 'aprv-2', status: 'approved', message: 'ok', activityId: 'act-2' });

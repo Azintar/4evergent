@@ -38,6 +38,45 @@ test("approvalThreshold accepts zero and rejects negative or non-numeric values"
   }
 });
 
+test("limit maps and values must have the documented shapes", () => {
+  for (const [rules, error] of [
+    [{ maxTxAmount: null }, "maxTxAmount must be an object"],
+    [{ maxTxAmount: { XLM: true } }, "maxTxAmount.XLM must be a string or number"],
+    [{ dailySpendingLimit: "500" }, "dailySpendingLimit must be an object"],
+    [
+      { dailySpendingLimit: { XLM: {} } },
+      "dailySpendingLimit.XLM must be a string or number",
+    ],
+  ] as const) {
+    const result = validatePolicyRules(rules);
+    assert.equal(result.valid, false);
+    assert.ok(result.errors.includes(error), result.errors.join("\n"));
+  }
+});
+
+test("requireHumanApprovalForAmountAbove accepts zero and rejects invalid values", () => {
+  assert.deepEqual(validatePolicyRules({ requireHumanApprovalForAmountAbove: 0 }), {
+    valid: true,
+    errors: [],
+  });
+
+  const wrongType = validatePolicyRules({ requireHumanApprovalForAmountAbove: true });
+  assert.equal(wrongType.valid, false);
+  assert.ok(
+    wrongType.errors.includes("requireHumanApprovalForAmountAbove must be a string or number"),
+  );
+
+  for (const value of [-1, "not-a-number"]) {
+    const result = validatePolicyRules({ requireHumanApprovalForAmountAbove: value });
+    assert.equal(result.valid, false);
+    assert.ok(
+      result.errors.includes(
+        `requireHumanApprovalForAmountAbove must be a non-negative number, got ${value}`,
+      ),
+    );
+  }
+});
+
 test("allowedAssets must be an array of non-empty strings", () => {
   const wrongType = validatePolicyRules({ allowedAssets: "XLM" });
   assert.equal(wrongType.valid, false);

@@ -20,7 +20,16 @@ function SpendingCard({ asset, data }: { asset: string; data: SpendingData[strin
         <span className="spending-asset-name">{asset}</span>
         <span className="spending-values">{data.used} / {data.limit}</span>
       </div>
-      <div className="progress-bar"><div className="progress-fill" style={{ width: `${pct}%` }} /></div>
+      <div
+        className="progress-bar"
+        role="progressbar"
+        aria-label={`Daily spending for ${asset}`}
+        aria-valuenow={pct}
+        aria-valuemin={0}
+        aria-valuemax={100}
+      >
+        <div className="progress-fill" style={{ width: `${pct}%` }} />
+      </div>
       <div className="spending-remaining">Remaining: {data.remaining}</div>
     </div>
   );

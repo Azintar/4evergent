@@ -22,6 +22,31 @@ test("allows payment within limits", async () => {
   assert.equal(decision.result, "allow");
 });
 
+test("agent-specific rules override defaults and null falls back to defaults", async () => {
+  const seenAgents: string[] = [];
+  const engine = new PolicyEngine(
+    { maxTxAmount: { XLM: "100" }, requireHumanApprovalForAmountAbove: "1000" },
+    undefined,
+    async (agentId) => {
+      seenAgents.push(agentId);
+      return agentId === "strict-agent"
+        ? normalizePolicyRules({
+            maxTxAmount: { XLM: "5" },
+            requireHumanApprovalForAmountAbove: "1000",
+          })
+        : null;
+    },
+  );
+
+  const strictDecision = await engine.evaluate(baseIntent({ amount: "10" }), "strict-agent");
+  assert.equal(strictDecision.result, "deny");
+  assert.equal(strictDecision.rule, "maxTxAmount");
+
+  const fallbackDecision = await engine.evaluate(baseIntent({ amount: "10" }), "default-agent");
+  assert.equal(fallbackDecision.result, "allow");
+  assert.deepEqual(seenAgents, ["strict-agent", "default-agent"]);
+});
+
 test("denies amount exceeding maxTxAmount", async () => {
   const engine = new PolicyEngine({ maxTxAmount: { XLM: "100" } });
   const decision = await engine.evaluate(baseIntent({ amount: "150" }), "GAGENT");

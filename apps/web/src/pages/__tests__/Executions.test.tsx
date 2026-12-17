@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import Executions from '../Executions';
 
@@ -314,5 +315,49 @@ describe('Executions page', () => {
     expect(screen.getByText('Payroll')).toBeInTheDocument();
     expect(screen.getByText('agent-unknown-9999')).toBeInTheDocument();
     expect(mockListAllAgents).toHaveBeenCalledTimes(1);
+  });
+
+  it('associates the Status label with the filter select and focuses it on label click (#320)', async () => {
+    const user = userEvent.setup();
+    mockListAllExecutions.mockResolvedValue({
+      executions: [
+        {
+          id: 'exec-1',
+          ownerId: 'owner-a',
+          agentId: 'agent-a',
+          approvalId: null,
+          activityId: null,
+          intent: { type: 'payment', asset: 'XLM', amount: '10', destination: 'G...', reason: 'test' },
+          status: 'confirmed',
+          policyDecision: null,
+          simulationResult: null,
+          txHash: 'tx-hash-1',
+          error: null,
+          attempt: 1,
+          nextRetryAt: null,
+          startedAt: null,
+          completedAt: null,
+          errorClass: null,
+          createdAt: '2026-01-01T00:00:00Z',
+          updatedAt: '2026-01-01T00:00:00Z',
+        },
+      ],
+      hasMore: false,
+    });
+    mockGetQueueStatus.mockResolvedValue({ running: true, byStatus: { confirmed: 1 } });
+    render(<MemoryRouter><Executions /></MemoryRouter>);
+
+    const select = await screen.findByLabelText('Status:');
+    expect(select.tagName).toBe('SELECT');
+    expect(select).toHaveValue('all');
+
+    await user.click(screen.getByText('Status:'));
+    expect(select).toHaveFocus();
+
+    // Filtering behaviour is unchanged by the label association.
+    await user.selectOptions(select, 'failed');
+    expect(screen.getByText('No executions match the selected filter.')).toBeInTheDocument();
+    await user.selectOptions(select, 'confirmed');
+    expect(screen.getByText('exec-1'.slice(0, 8))).toBeInTheDocument();
   });
 });
