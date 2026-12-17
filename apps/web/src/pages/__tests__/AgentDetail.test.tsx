@@ -544,6 +544,32 @@ describe('AgentDetail Spending', () => {
     });
   });
 
+  test('spending bar exposes progressbar semantics named for the asset (#324)', async () => {
+    mockGetAgentSpending.mockResolvedValue({
+      agentId: 'agent-1',
+      spending: {
+        XLM: { used: 72, limit: '200', remaining: 128 },
+        USDC: { used: 60, limit: '50', remaining: 0 },
+      },
+    });
+
+    render(<MemoryRouter initialEntries={['/agents/agent-1']}><Routes><Route path="/agents/:agentId" element={<AgentDetail />} /></Routes></MemoryRouter>);
+
+    const bar = await screen.findByRole('progressbar', { name: 'Daily spending for XLM' });
+    // 72 / 200 = 36%: the announced value is the computed percentage, not the
+    // raw used amount, and it matches the fill width (single source of truth).
+    expect(bar).toHaveAttribute('aria-valuenow', '36');
+    expect(bar).toHaveAttribute('aria-valuemin', '0');
+    expect(bar).toHaveAttribute('aria-valuemax', '100');
+    expect(bar.firstElementChild).toHaveStyle({ width: '36%' });
+    expect(screen.getByText('Remaining: 128')).toBeInTheDocument();
+
+    // Over the limit, the existing cap applies to the announced value too.
+    const capped = screen.getByRole('progressbar', { name: 'Daily spending for USDC' });
+    expect(capped).toHaveAttribute('aria-valuenow', '100');
+    expect(capped.firstElementChild).toHaveStyle({ width: '100%' });
+  });
+
   test('empty/unavailable spending handled gracefully', async () => {
     mockGetAgentSpending.mockResolvedValue({
       agentId: 'agent-1',
