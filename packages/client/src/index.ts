@@ -115,6 +115,7 @@ export interface ScheduleRecord {
   timezone: string;
   nextRunAt: string;
   lastRunAt: string | null;
+  lastStartedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -301,13 +302,17 @@ export class Client {
     });
   }
 
-  listApprovals(options: ApprovalListOptions = {}): Promise<{ approvals: ApprovalRecord[]; hasMore: boolean }> {
+  listApprovals(
+    options: ApprovalListOptions = {},
+  ): Promise<{ approvals: ApprovalRecord[]; hasMore: boolean; truncated: boolean; total: number }> {
     const params = new URLSearchParams();
     if (options.status) params.set("status", options.status);
     if (options.limit !== undefined) params.set("limit", String(options.limit));
     if (options.offset !== undefined) params.set("offset", String(options.offset));
     const query = params.toString();
-    return this.request<{ approvals: ApprovalRecord[]; hasMore: boolean }>(`/approvals${query ? `?${query}` : ""}`);
+    return this.request<{ approvals: ApprovalRecord[]; hasMore: boolean; truncated: boolean; total: number }>(
+      `/approvals${query ? `?${query}` : ""}`,
+    );
   }
 
   getApproval(approvalId: string): Promise<{ approval: ApprovalRecord }> {

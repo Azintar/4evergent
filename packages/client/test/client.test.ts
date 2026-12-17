@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ApiError, createClient, type HealthReady, type ReadinessStatus } from "../src/index.ts";
+import {
+  ApiError,
+  createClient,
+  type ExecutionStatus,
+  type HealthReady,
+  type ReadinessStatus,
+  type ScheduleRecord,
+} from "../src/index.ts";
 
 interface CapturedRequest {
   url: string;
@@ -179,4 +186,35 @@ test("healthReady() issues GET /health/ready and returns typed readiness status"
   assert.equal(aliasResult.checks.database, "ok");
   assert.equal(aliasResult.checks.executionQueue, "disabled");
   assert.equal(aliasResult.checks.scheduler, "disabled");
+});
+
+test("client types cover cancelled executions, approvals pagination, and schedule lastStartedAt (#364)", async () => {
+  // Type-level pins: these assignments fail to compile if the client types
+  // drift from the API response shapes again.
+  const cancelled: ExecutionStatus = "cancelled";
+  assert.equal(cancelled, "cancelled");
+
+  const schedule: ScheduleRecord = {
+    id: "s1",
+    agentId: "a1",
+    ownerId: "o1",
+    status: "active",
+    intent: { type: "payment", asset: "XLM", destination: "GDESTINATION", amount: "1", reason: "test" },
+    scheduleExpression: "0 * * * *",
+    timezone: "UTC",
+    nextRunAt: "2026-12-18T00:00:00.000Z",
+    lastRunAt: null,
+    lastStartedAt: "2026-12-17T00:00:00.000Z",
+    createdAt: "2026-12-17T00:00:00.000Z",
+    updatedAt: "2026-12-17T00:00:00.000Z",
+  };
+  assert.equal(schedule.lastStartedAt, "2026-12-17T00:00:00.000Z");
+
+  const { client, calls } = setup(200, { approvals: [], hasMore: true, truncated: true, total: 7 });
+  const result = await client.listApprovals({ limit: 2 });
+  assert.equal(calls[0]!.url, "https://api.example.test/approvals?limit=2");
+  assert.deepEqual(result.approvals, []);
+  assert.equal(result.hasMore, true);
+  assert.equal(result.truncated, true);
+  assert.equal(result.total, 7);
 });
