@@ -1017,6 +1017,15 @@ code.copyable:hover { text-decoration: underline; }
   box-shadow: 0 0 6px var(--color-accent);
 }
 
+.lifecycle-step.failed .step-label {
+  color: var(--color-err);
+}
+
+.lifecycle-step.failed .step-dot {
+  background: var(--color-err);
+  box-shadow: 0 0 6px var(--color-err);
+}
+
 .lifecycle-divider {
   width: 16px;
   height: 1px;
@@ -1055,6 +1064,33 @@ code.copyable:hover { text-decoration: underline; }
 .modal h2 {
   margin: 0 0 var(--space-md);
   font-size: var(--text-xl);
+}
+
+.modal .detail-summary {
+  display: grid;
+  gap: var(--space-sm);
+  margin: var(--space-md) 0;
+  padding: var(--space-md);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.modal .detail-summary > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+
+.modal .detail-summary dt {
+  color: var(--color-text-dim);
+  font-size: var(--text-sm);
+}
+
+.modal .detail-summary dd {
+  margin: 0;
+  font-weight: 500;
+  word-break: break-all;
 }
 
 /* ==========================================================================

@@ -99,6 +99,13 @@ describe('Approvals', () => {
     await waitFor(() => expect(screen.getByText('Approve')).toBeInTheDocument());
 
     screen.getByText('Approve').click();
+    const dialog = await screen.findByRole('dialog', { name: 'Confirm approval' });
+    expect(mockApi.approve).not.toHaveBeenCalled();
+    expect(within(dialog).getByText('agent-b')).toBeInTheDocument();
+    expect(within(dialog).getByText('payment')).toBeInTheDocument();
+    expect(within(dialog).getByText('10 XLM')).toBeInTheDocument();
+    expect(within(dialog).getByText('GXXX')).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }));
 
     await waitFor(() => {
       const callArg = mockApi.approve.mock.calls[0];
@@ -158,6 +165,7 @@ describe('Approvals', () => {
     await waitFor(() => expect(screen.getByText('Approve')).toBeInTheDocument());
 
     screen.getByText('Approve').click();
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Confirm approval' })).getByRole('button', { name: 'Confirm' }));
 
     await waitFor(() => {
       expect(mockApi.listApprovals).toHaveBeenCalledTimes(2);
@@ -195,6 +203,7 @@ describe('Approvals', () => {
     await waitFor(() => expect(screen.getByText('Approve')).toBeInTheDocument());
 
     screen.getByText('Approve').click();
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Confirm approval' })).getByRole('button', { name: 'Confirm' }));
 
     // Row must remain (list untouched on failure) and button returns to enabled.
     await waitFor(() => {
@@ -297,5 +306,19 @@ describe('Approvals', () => {
 
     fireEvent.change(screen.getByLabelText(/Status:/i), { target: { value: 'expired' } });
     expect(await screen.findByText(/No expired approvals/i)).toBeInTheDocument();
+  });
+
+  test('cancel approve confirmation does not call api.approve', async () => {
+    mockApi.listApprovals.mockResolvedValue({ approvals: [makeApproval('9', 'agent-i', '60')] });
+    mockApi.approve.mockResolvedValue({});
+
+    render(<MemoryRouter><Approvals /></MemoryRouter>);
+    await waitFor(() => expect(screen.getByText('Approve')).toBeInTheDocument());
+
+    screen.getByText('Approve').click();
+    const dialog = await screen.findByRole('dialog', { name: 'Confirm approval' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(mockApi.approve).not.toHaveBeenCalled();
   });
 });

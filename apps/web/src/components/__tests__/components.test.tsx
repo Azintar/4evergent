@@ -13,6 +13,7 @@ import {
   Address,
   PageHeader,
   LifecycleTrail,
+  getLifecycleState,
   DetailCard,
   DataTable,
   Section,
@@ -334,6 +335,50 @@ describe('Shared UI Components', () => {
       expect(steps[0]).toHaveClass('completed');
       expect(steps[0]).toHaveClass('current');
       expect(steps[1]).not.toHaveClass('completed');
+    });
+
+    it('marks the current step as failed when failed=true', () => {
+      const { container } = render(<LifecycleTrail activeStep="execution" failed />);
+      expect(container.querySelector('.lifecycle-trail')).toHaveAttribute('aria-label', 'Intent lifecycle');
+      const steps = container.querySelectorAll('.lifecycle-step');
+      expect(steps[4]).toHaveClass('completed', 'current', 'failed');
+      expect(steps[5]).not.toHaveClass('completed');
+    });
+  });
+
+  describe('getLifecycleState', () => {
+    it('maps activity statuses, policy decisions, and authorization statuses', () => {
+      expect(getLifecycleState({ kind: 'activity', record: { status: 'pending' } })).toEqual({ activeStep: 'intent', failed: false });
+      expect(getLifecycleState({ kind: 'activity', record: { status: 'requires_approval' } })).toEqual({ activeStep: 'approval', failed: false });
+      expect(getLifecycleState({ kind: 'activity', record: { status: 'approved' } })).toEqual({ activeStep: 'execution', failed: false });
+      expect(getLifecycleState({ kind: 'activity', record: { status: 'signed' } })).toEqual({ activeStep: 'execution', failed: false });
+      expect(getLifecycleState({ kind: 'activity', record: { status: 'submitted' } })).toEqual({ activeStep: 'stellar', failed: false });
+      expect(getLifecycleState({ kind: 'activity', record: { status: 'confirmed' } })).toEqual({ activeStep: 'confirmation', failed: false });
+      expect(getLifecycleState({ kind: 'activity', record: { status: 'failed' } })).toEqual({ activeStep: 'execution', failed: true });
+      expect(getLifecycleState({ kind: 'activity', record: { status: 'failed', txHash: 'abc' } })).toEqual({ activeStep: 'stellar', failed: true });
+      expect(getLifecycleState({ kind: 'activity', record: { status: 'rejected', authorizationStatus: 'denied_by_policy' } })).toEqual({ activeStep: 'policy', failed: true });
+      expect(getLifecycleState({ kind: 'activity', record: { status: 'rejected', policyDecision: { result: 'deny' } } })).toEqual({ activeStep: 'policy', failed: true });
+      expect(getLifecycleState({ kind: 'activity', record: { status: 'rejected', authorizationStatus: 'denied_by_approver' } })).toEqual({ activeStep: 'approval', failed: true });
+      expect(getLifecycleState({ kind: 'activity', record: { status: 'failed', authorizationStatus: 'denied_by_simulation' } })).toEqual({ activeStep: 'execution', failed: true });
+    });
+
+    it('maps approval statuses', () => {
+      expect(getLifecycleState({ kind: 'approval', record: { status: 'pending_approval' } })).toEqual({ activeStep: 'approval', failed: false });
+      expect(getLifecycleState({ kind: 'approval', record: { status: 'approved' } })).toEqual({ activeStep: 'approval', failed: false });
+      expect(getLifecycleState({ kind: 'approval', record: { status: 'rejected' } })).toEqual({ activeStep: 'approval', failed: true });
+      expect(getLifecycleState({ kind: 'approval', record: { status: 'expired' } })).toEqual({ activeStep: 'approval', failed: true });
+      expect(getLifecycleState({ kind: 'approval', record: { status: 'failed' } })).toEqual({ activeStep: 'approval', failed: true });
+    });
+
+    it('maps execution statuses', () => {
+      expect(getLifecycleState({ kind: 'execution', record: { status: 'requires_approval', txHash: null } })).toEqual({ activeStep: 'approval', failed: false });
+      expect(getLifecycleState({ kind: 'execution', record: { status: 'queued', txHash: null } })).toEqual({ activeStep: 'execution', failed: false });
+      expect(getLifecycleState({ kind: 'execution', record: { status: 'executing', txHash: null } })).toEqual({ activeStep: 'execution', failed: false });
+      expect(getLifecycleState({ kind: 'execution', record: { status: 'submitted', txHash: 'tx1' } })).toEqual({ activeStep: 'stellar', failed: false });
+      expect(getLifecycleState({ kind: 'execution', record: { status: 'confirmed', txHash: 'tx1' } })).toEqual({ activeStep: 'confirmation', failed: false });
+      expect(getLifecycleState({ kind: 'execution', record: { status: 'failed', txHash: null } })).toEqual({ activeStep: 'execution', failed: true });
+      expect(getLifecycleState({ kind: 'execution', record: { status: 'dead_letter', txHash: 'tx1' } })).toEqual({ activeStep: 'stellar', failed: true });
+      expect(getLifecycleState({ kind: 'execution', record: { status: 'cancelled', txHash: null } })).toEqual({ activeStep: 'execution', failed: true });
     });
   });
 

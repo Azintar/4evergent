@@ -180,7 +180,89 @@ interface LifecycleStepConfig {
   current?: boolean;
 }
 
-export function LifecycleTrail({ activeStep }: { activeStep: string }) {
+export interface LifecycleState {
+  activeStep: string;
+  failed: boolean;
+}
+
+export type LifecycleInput =
+  | {
+      kind: 'activity';
+      record: {
+        status: string;
+        policyDecision?: { result?: string } | null;
+        authorizationStatus?: string | null;
+        txHash?: string | null;
+      };
+    }
+  | { kind: 'approval'; record: Pick<ApprovalRecord, 'status'> }
+  | { kind: 'execution'; record: Pick<ExecutionRecord, 'status' | 'txHash'> };
+
+/** Maps an activity, approval, or execution record to its LifecycleTrail step and failure state. */
+export function getLifecycleState(input: LifecycleInput): LifecycleState {
+  if (input.kind === 'approval') {
+    const failed =
+      input.record.status === 'rejected' ||
+      input.record.status === 'expired' ||
+      input.record.status === 'failed';
+    return { activeStep: 'approval', failed };
+  }
+
+  if (input.kind === 'execution') {
+    const { status, txHash } = input.record;
+    switch (status) {
+      case 'requires_approval':
+        return { activeStep: 'approval', failed: false };
+      case 'queued':
+      case 'executing':
+        return { activeStep: 'execution', failed: false };
+      case 'submitted':
+        return { activeStep: 'stellar', failed: false };
+      case 'confirmed':
+        return { activeStep: 'confirmation', failed: false };
+      case 'failed':
+      case 'dead_letter':
+        return { activeStep: txHash ? 'stellar' : 'execution', failed: true };
+      case 'cancelled':
+        return { activeStep: 'execution', failed: true };
+    }
+  }
+
+  const { status, policyDecision, authorizationStatus, txHash } = input.record;
+  if (
+    authorizationStatus === 'denied_by_policy' ||
+    policyDecision?.result === 'deny' ||
+    (status === 'rejected' && authorizationStatus !== 'denied_by_approver')
+  ) {
+    return { activeStep: 'policy', failed: true };
+  }
+  if (authorizationStatus === 'denied_by_approver') {
+    return { activeStep: 'approval', failed: true };
+  }
+  if (authorizationStatus === 'denied_by_simulation') {
+    return { activeStep: 'execution', failed: true };
+  }
+
+  switch (status) {
+    case 'pending':
+      return { activeStep: 'intent', failed: false };
+    case 'requires_approval':
+      return { activeStep: 'approval', failed: false };
+    case 'approved':
+    case 'signed':
+      return { activeStep: 'execution', failed: false };
+    case 'submitted':
+      return { activeStep: 'stellar', failed: false };
+    case 'confirmed':
+      return { activeStep: 'confirmation', failed: false };
+    case 'failed':
+      return { activeStep: txHash ? 'stellar' : 'execution', failed: true };
+    default:
+      return { activeStep: 'intent', failed: false };
+  }
+}
+
+export function LifecycleTrail({ activeStep, failed = false }: { activeStep: string; failed?: boolean }) {
   const stepMap: Record<string, number> = {
     agent: 0,
     policy: 1,
@@ -207,20 +289,24 @@ export function LifecycleTrail({ activeStep }: { activeStep: string }) {
   ];
 
   return (
-    <div className="lifecycle-trail">
-      {stepsConfig.map((step, i) => (
-        <div key={step.label}>
-          <div
-            className={`lifecycle-step ${step.completed ? 'completed' : ''} ${
-              i === idx && step.completed ? 'current' : ''
-            }`}
-          >
-            <span className="step-dot"></span>
-            <span className="step-label">{step.label}</span>
+    <div className="lifecycle-trail" role="region" aria-label="Intent lifecycle">
+      {stepsConfig.map((step, i) => {
+        const isCurrent = i === idx && step.completed;
+        return (
+          <div key={step.label}>
+            <div
+              className={`lifecycle-step ${step.completed ? 'completed' : ''} ${
+                isCurrent ? 'current' : ''
+              } ${isCurrent && failed ? 'failed' : ''}`}
+              aria-current={isCurrent ? 'step' : undefined}
+            >
+              <span className="step-dot"></span>
+              <span className="step-label">{step.label}</span>
+            </div>
+            {i < stepsConfig.length - 1 && <div className="lifecycle-divider"></div>}
           </div>
-          {i < stepsConfig.length - 1 && <div className="lifecycle-divider"></div>}
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }
@@ -521,6 +607,57 @@ export function ConfirmationModal({ title, actionLabel, onCancel, onConfirm }: {
       <div className="form-actions">
         <button type="button" className="btn btn-ghost" onClick={onCancel}>Cancel</button>
         <button type="button" className="btn btn-danger" onClick={onConfirm}>{actionLabel}</button>
+      </div>
+    </Modal>
+  );
+}
+
+/** Confirmation dialog summarizing the payment/intent before executing an approval. */
+export function ApproveConfirmationModal({
+  approval,
+  agentNames,
+  confirming = false,
+  onCancel,
+  onConfirm,
+}: {
+  approval: ApprovalRecord;
+  agentNames: Map<string, string>;
+  confirming?: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const titleId = React.useId();
+  const amountText = approval.intent.amount
+    ? `${approval.intent.amount}${approval.intent.asset ? ` ${approval.intent.asset}` : ''}`
+    : '-';
+
+  return (
+    <Modal open titleId={titleId} onClose={onCancel}>
+      <h2 id={titleId}>Confirm approval</h2>
+      <p className="muted">Approving this request will immediately execute the intent.</p>
+      <dl className="detail-summary">
+        <div>
+          <dt>Agent</dt>
+          <dd><AgentName agentId={approval.agentId} agentNames={agentNames} /></dd>
+        </div>
+        <div>
+          <dt>Intent Type</dt>
+          <dd>{approval.intent.type}</dd>
+        </div>
+        <div>
+          <dt>Amount</dt>
+          <dd>{amountText}</dd>
+        </div>
+        <div>
+          <dt>Destination</dt>
+          <dd>{approval.intent.destination ?? '-'}</dd>
+        </div>
+      </dl>
+      <div className="form-actions">
+        <button type="button" className="btn btn-ghost" disabled={confirming} onClick={onCancel}>Cancel</button>
+        <button type="button" className="btn btn-primary" disabled={confirming} onClick={onConfirm}>
+          {confirming ? 'Approving...' : 'Confirm'}
+        </button>
       </div>
     </Modal>
   );

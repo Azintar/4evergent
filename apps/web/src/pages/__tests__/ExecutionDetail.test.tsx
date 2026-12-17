@@ -307,4 +307,17 @@ describe('ExecutionDetail retry/cancel actions', () => {
       expect(screen.queryByText('View Activity')).not.toBeInTheDocument();
     });
   });
+
+  describe('LifecycleTrail', () => {
+    it('renders LifecycleTrail at Execution with failed marker for failed status', async () => {
+      mockGetExecution.mockResolvedValue({ execution: makeExecution({ status: 'failed', txHash: null }) });
+      const { container } = renderDetail();
+      await waitFor(() => {
+        expect(screen.getByRole('region', { name: 'Intent lifecycle' })).toBeInTheDocument();
+      });
+      const current = container.querySelector('.lifecycle-step.current');
+      expect(current).toHaveTextContent('Execution');
+      expect(current).toHaveClass('failed');
+    });
+  });
 });

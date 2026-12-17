@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { useAgentNames } from '../agentNames';
 import type { ApprovalRecord } from '../types';
-import { AgentName, ConfirmationModal, Skeleton, EmptyState, IntentAmount, PaginationFooter } from '../components';
+import { AgentName, ApproveConfirmationModal, ConfirmationModal, Skeleton, EmptyState, IntentAmount, PaginationFooter } from '../components';
 
 const PAGE_SIZE = 50;
 
@@ -56,6 +56,7 @@ export default function Approvals() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
+  const [approveTarget, setApproveTarget] = useState<ApprovalRecord | null>(null);
   const [rejectId, setRejectId] = useState<string | null>(null);
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const agentNames = useAgentNames();
@@ -102,6 +103,7 @@ export default function Approvals() {
   };
 
   const handleAction = (id: string, action: 'approve' | 'reject') => {
+    if (loadingId === id) return;
     setLoadingId(id);
     const call = action === 'approve' ? api.approve(id) : api.reject(id);
     call
@@ -175,7 +177,7 @@ export default function Approvals() {
                             }
                             return (
                               <div style={{ display: 'flex', gap: 'var(--space-xs)' }}>
-                                <button className="btn btn-primary btn-sm" disabled={loadingId === a.id} onClick={() => handleAction(a.id, 'approve')}>
+                                <button className="btn btn-primary btn-sm" disabled={loadingId === a.id} onClick={() => setApproveTarget(a)}>
                                   {loadingId === a.id ? 'Processing...' : 'Approve'}
                                 </button>
                                 <button className="btn btn-danger btn-sm" disabled={loadingId === a.id} onClick={() => setRejectId(a.id)}>Reject</button>
@@ -196,6 +198,20 @@ export default function Approvals() {
           <PaginationFooter hasMore={hasMore} loadingMore={loadingMore} onLoadMore={loadMore} itemCount={approvals.length} />
           {loadMoreError && <div className="error" role="alert">{loadMoreError} <button className="btn btn-secondary btn-sm" onClick={retryLoadMore}>Retry</button></div>}
         </>
+      )}
+
+      {approveTarget !== null && (
+        <ApproveConfirmationModal
+          approval={approveTarget}
+          agentNames={agentNames}
+          confirming={loadingId === approveTarget.id}
+          onCancel={() => setApproveTarget(null)}
+          onConfirm={() => {
+            const id = approveTarget.id;
+            setApproveTarget(null);
+            handleAction(id, 'approve');
+          }}
+        />
       )}
 
       {rejectId !== null && (

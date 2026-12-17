@@ -4,7 +4,18 @@ import { api } from '../api';
 import { useAgentNames, resolveAgentName } from '../agentNames';
 import { describeApiError } from '../apiErrors';
 import type { ApprovalRecord, PolicyRules } from '../types';
-import { AgentName, ConfirmationModal, StatusBadge, Skeleton, EmptyState, DetailCard } from '../components';
+import {
+  Address,
+  AgentName,
+  ApproveConfirmationModal,
+  ConfirmationModal,
+  DetailCard,
+  EmptyState,
+  LifecycleTrail,
+  Skeleton,
+  StatusBadge,
+  getLifecycleState,
+} from '../components';
 
 type SpendingData = Record<string, { used: number; limit: string; remaining: number }>;
 
@@ -25,6 +36,7 @@ export default function ApprovalDetail() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [confirmApprove, setConfirmApprove] = useState(false);
   const [rejectId, setRejectId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -126,6 +138,7 @@ export default function ApprovalDetail() {
   const threshold = policy ? Number(policy.requireHumanApprovalForAmountAbove) : NaN;
   const assetSpending = spending && asset ? spending[asset] : undefined;
   const activityPath = `/agents/${approval.agentId}/activity/${approval.activityId}`;
+  const lifecycle = getLifecycleState({ kind: 'approval', record: approval });
 
   return (
     <section>
@@ -139,6 +152,8 @@ export default function ApprovalDetail() {
         </div>
         <Link to="/approvals" className="btn btn-ghost btn-sm">Back to Approvals</Link>
       </div>
+
+      <LifecycleTrail activeStep={lifecycle.activeStep} failed={lifecycle.failed} />
 
       <div className="detail-grid">
         <DetailCard title="Status"><StatusBadge status={isExpired ? 'expired' : approval.status} /></DetailCard>
@@ -203,6 +218,20 @@ export default function ApprovalDetail() {
           {approval.expiresAt ? new Date(approval.expiresAt).toLocaleString() : 'No expiry'}
         </DetailCard>
         <DetailCard title="Created">{new Date(approval.createdAt).toLocaleString()}</DetailCard>
+        {approval.approver && (
+          <DetailCard title="Approver">{approval.approver}</DetailCard>
+        )}
+        {approval.approvedAt && (
+          <DetailCard title="Approved At">{new Date(approval.approvedAt).toLocaleString()}</DetailCard>
+        )}
+        {approval.rejectedAt && (
+          <DetailCard title="Rejected At">{new Date(approval.rejectedAt).toLocaleString()}</DetailCard>
+        )}
+        {approval.txHash && (
+          <DetailCard title="Transaction Hash">
+            <Address address={approval.txHash} />
+          </DetailCard>
+        )}
       </div>
 
       {approval.error && (
@@ -215,7 +244,7 @@ export default function ApprovalDetail() {
 
       <div style={{ display: 'flex', gap: 'var(--space-sm)', marginTop: 'var(--space-lg)' }}>
         {canApprove && (
-          <button className="btn btn-primary" disabled={actionLoading !== null} onClick={handleApprove}>
+          <button className="btn btn-primary" disabled={actionLoading !== null} onClick={() => setConfirmApprove(true)}>
             {actionLoading === 'approve' ? 'Approving...' : 'Approve'}
           </button>
         )}
@@ -225,6 +254,18 @@ export default function ApprovalDetail() {
           </button>
         )}
       </div>
+      {canApprove && confirmApprove && (
+        <ApproveConfirmationModal
+          approval={approval}
+          agentNames={agentNames}
+          confirming={actionLoading === 'approve'}
+          onCancel={() => setConfirmApprove(false)}
+          onConfirm={() => {
+            setConfirmApprove(false);
+            handleApprove();
+          }}
+        />
+      )}
       {canReject && rejectId === approval.id && (
         <ConfirmationModal title="Reject this approval?" actionLabel="Reject"
           onCancel={() => setRejectId(null)} onConfirm={handleReject} />
