@@ -128,7 +128,7 @@ pnpm verify
 
 ### Prerequisites
 
-- **Node.js >= 22** (required for `node:sqlite` built-in module)
+- **Node.js >= 22** (required for `node:sqlite` built-in module; CI tests Node 22 and Node 24)
 - **pnpm >= 10** (workspace package manager; matches CI)
 
 ### Run the API server (Testnet)

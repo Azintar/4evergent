@@ -9,7 +9,7 @@ Thank you for contributing. This document covers development setup, repository s
 git clone https://github.com/naninu123/4evergent
 cd 4evergent
 
-# install (Node 22+, pnpm 10+)
+# install (Node 22+, pnpm 10+; CI tests Node 22 and Node 24)
 pnpm install
 
 # optional: local environment (loaded automatically by the API server)
