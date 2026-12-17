@@ -12,6 +12,7 @@ const stacks = [
   ['@4evergent/stellar', 'Stellar'],
   ['@4evergent/agent-core', 'Agent core'],
   ['@4evergent/shared', 'Shared'],
+  ['@4evergent/client', 'Client'],
   ['@4evergent/web', 'Web'],
 ];
 
