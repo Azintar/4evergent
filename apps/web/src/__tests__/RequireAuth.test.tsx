@@ -51,12 +51,12 @@ describe('validateSession', () => {
     vi.clearAllMocks();
   });
 
-  test('returns true when api.me() succeeds (cookie session)', async () => {
+  test('returns authenticated when api.me() succeeds (cookie session)', async () => {
     mockApiMe.mockResolvedValue({ id: 'user-1' });
 
     const result = await validateSession();
 
-    expect(result).toBe(true);
+    expect(result).toEqual({ status: 'authenticated' });
     expect(mockApiMe).toHaveBeenCalledTimes(1);
     expect(mockGetStoredToken).not.toHaveBeenCalled();
     expect(mockClearAuth).not.toHaveBeenCalled();
@@ -69,42 +69,44 @@ describe('validateSession', () => {
 
     const result = await validateSession();
 
-    expect(result).toBe(true);
+    expect(result).toEqual({ status: 'authenticated' });
     expect(mockApiListAgents).toHaveBeenCalledTimes(1);
     expect(mockClearAuth).not.toHaveBeenCalled();
   });
 
-  test('clears auth and returns false when stored token validation fails', async () => {
+  test('clears auth and returns unauthenticated when stored token validation fails', async () => {
     mockApiMe.mockRejectedValue(new ApiError(401, 'Unauthorized'));
     mockGetStoredToken.mockReturnValue('bad-token');
     mockApiListAgents.mockRejectedValue(new Error('Invalid token'));
 
     const result = await validateSession();
 
-    expect(result).toBe(false);
+    expect(result).toEqual({ status: 'unauthenticated' });
     expect(mockClearAuth).toHaveBeenCalledTimes(1);
   });
 
-  test('returns false without clearing auth when 401 and no stored token exists', async () => {
+  test('returns unauthenticated without clearing auth when 401 and no stored token exists', async () => {
     mockApiMe.mockRejectedValue(new ApiError(401, 'Unauthorized'));
     mockGetStoredToken.mockReturnValue(null);
 
     const result = await validateSession();
 
-    expect(result).toBe(false);
+    expect(result).toEqual({ status: 'unauthenticated' });
     expect(mockClearAuth).not.toHaveBeenCalled();
   });
 
-  test('returns false without clearing auth on server or network error', async () => {
+  // #340: transport/server failures are 'unreachable', not unauthenticated,
+  // and must never clear credentials.
+  test('returns unreachable with the reason on server or network error', async () => {
     mockApiMe.mockRejectedValue(new ApiError(500, 'Server Error'));
 
     const result500 = await validateSession();
-    expect(result500).toBe(false);
+    expect(result500).toEqual({ status: 'unreachable', reason: 'Server Error' });
     expect(mockClearAuth).not.toHaveBeenCalled();
 
     mockApiMe.mockRejectedValue(new TypeError('Failed to fetch'));
     const resultNetwork = await validateSession();
-    expect(resultNetwork).toBe(false);
+    expect(resultNetwork).toEqual({ status: 'unreachable', reason: 'Failed to fetch' });
     expect(mockClearAuth).not.toHaveBeenCalled();
   });
 });
@@ -163,5 +165,52 @@ describe('RequireAuth', () => {
       expect(screen.getByTestId('dashboard')).toBeInTheDocument();
     });
     expect(screen.queryByTestId('login-page')).not.toBeInTheDocument();
+  });
+
+  // #340: a transport/server failure must show an unavailable state with a
+  // Retry button, never the login form.
+  test('shows API unavailable with retry on network error, not the login form', async () => {
+    mockApiMe.mockRejectedValue(new TypeError('Failed to fetch'));
+
+    renderAuth();
+
+    await waitFor(() => {
+      expect(screen.getByText('API unavailable')).toBeInTheDocument();
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent('Failed to fetch');
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(screen.queryByTestId('login-page')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('dashboard')).not.toBeInTheDocument();
+    expect(mockClearAuth).not.toHaveBeenCalled();
+  });
+
+  test('shows API unavailable on 500, not the login form', async () => {
+    mockApiMe.mockRejectedValue(new ApiError(500, 'Server Error'));
+
+    renderAuth();
+
+    await waitFor(() => {
+      expect(screen.getByText('API unavailable')).toBeInTheDocument();
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent('Server Error');
+    expect(screen.queryByTestId('login-page')).not.toBeInTheDocument();
+    expect(mockClearAuth).not.toHaveBeenCalled();
+  });
+
+  test('retry from the unavailable state enters the app when the API recovers', async () => {
+    mockApiMe
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce({ id: 'user-1' });
+
+    renderAuth();
+
+    const retryButton = await screen.findByRole('button', { name: 'Retry' });
+    fireEvent.click(retryButton);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('dashboard')).toBeInTheDocument();
+    });
+    expect(mockApiMe).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText('API unavailable')).not.toBeInTheDocument();
   });
 });

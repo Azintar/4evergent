@@ -716,4 +716,39 @@ describe('AgentDetail Regression', () => {
       expect(nameElements.length).toBe(1);
     });
   });
+
+  // #323: PolicySummary must show explicit loading and error states instead
+  // of silently disappearing when the policy fetch is pending or fails.
+  test('policy summary shows a loading state while fetching', async () => {
+    mockGetPolicy.mockReturnValue(new Promise(() => {}));
+
+    render(<MemoryRouter initialEntries={['/agents/agent-1']}><Routes><Route path="/agents/:agentId" element={<AgentDetail />} /></Routes></MemoryRouter>);
+
+    expect(await screen.findByText('Loading policy summary...')).toBeInTheDocument();
+  });
+
+  test('policy summary shows an inline error with the reason on fetch failure', async () => {
+    mockGetPolicy.mockRejectedValue(new Error('Policy not found'));
+
+    render(<MemoryRouter initialEntries={['/agents/agent-1']}><Routes><Route path="/agents/:agentId" element={<AgentDetail />} /></Routes></MemoryRouter>);
+
+    const alert = await screen.findByText(/Failed to load policy summary: Policy not found/);
+    expect(alert).toBeInTheDocument();
+    expect(alert).toHaveAttribute('role', 'alert');
+    // The Policy section itself is still present — it does not vanish.
+    expect(screen.getByRole('heading', { level: 2, name: 'Policy' })).toBeInTheDocument();
+  });
+
+  test('policy summary renders the summary on success', async () => {
+    mockGetPolicy.mockResolvedValue(defaultPolicyResponse);
+
+    const { container } = render(<MemoryRouter initialEntries={['/agents/agent-1']}><Routes><Route path="/agents/:agentId" element={<AgentDetail />} /></Routes></MemoryRouter>);
+
+    await waitFor(() => {
+      expect(container.querySelector('.policy-summary')).not.toBeNull();
+    });
+    expect(screen.getByText('Max Tx (XLM)')).toBeInTheDocument();
+    expect(screen.getByText('Approval Threshold')).toBeInTheDocument();
+    expect(screen.queryByText(/Failed to load policy summary/)).not.toBeInTheDocument();
+  });
 });
