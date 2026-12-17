@@ -154,21 +154,27 @@ function deepClonePolicy(policy: PolicyRules): PolicyRules {
 function PolicySummary({ agentId }: { agentId: string }) {
   const [policy, setPolicy] = useState<PolicyRules | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
+    setLoading(true);
+    setError(null);
     (async () => {
       try {
         const res = await api.getPolicy(agentId);
         if (!cancelled) setPolicy(res.policy);
       } catch (e: any) {
-        if (!cancelled) setError(e.message ?? 'Failed to load policy summary');
+        if (!cancelled) setError(e.message ?? 'Unknown error');
+      } finally {
+        if (!cancelled) setLoading(false);
       }
     })();
     return () => { cancelled = true; };
   }, [agentId]);
 
-  if (error) return null;
+  if (loading) return <Skeleton label="Loading policy summary..." />;
+  if (error) return <div className="error" role="alert">Failed to load policy summary: {error}</div>;
   if (!policy) return null;
 
   const limits = Object.entries(policy.maxTxAmount);
