@@ -267,7 +267,7 @@ describe('Shared UI Components', () => {
       const { container } = render(<EmptyState title="No items" message="Nothing to display at this time." />);
       const emptyState = container.querySelector('.empty-state');
       expect(emptyState).toBeInTheDocument();
-      expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('No items');
+      expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('No items');
       expect(screen.getByText('Nothing to display at this time.')).toBeInTheDocument();
     });
 

@@ -110,7 +110,7 @@ export function EmptyState({
 }) {
   return (
     <div className="empty-state" {...(error ? { role: 'alert' } : {})}>
-      <h3>{title}</h3>
+      <h2>{title}</h2>
       <p>{message}</p>
       {actionLabel && onAction && <Button onClick={onAction}>{actionLabel}</Button>}
     </div>
