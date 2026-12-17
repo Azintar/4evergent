@@ -9,6 +9,8 @@ const { mockApi } = vi.hoisted(() => ({
     approvalDetail: vi.fn(),
     approve: vi.fn(),
     reject: vi.fn(),
+    getPolicy: vi.fn(),
+    getAgentSpending: vi.fn(),
   },
 }));
 
@@ -41,6 +43,18 @@ function makeApproval(): any {
 describe('ApprovalDetail', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // approvalThreshold is decorative; the enforced threshold is
+    // requireHumanApprovalForAmountAbove (#326/#436).
+    mockApi.getPolicy.mockResolvedValue({
+      agentId: 'agent-a',
+      policy: { approvalThreshold: '999', requireHumanApprovalForAmountAbove: '25' },
+      version: 1,
+      updatedAt: null,
+    });
+    mockApi.getAgentSpending.mockResolvedValue({
+      agentId: 'agent-a',
+      spending: { XLM: { used: 10, limit: '100', remaining: 90 } },
+    });
   });
 
   it('renders loading state initially', () => {
@@ -132,5 +146,55 @@ describe('ApprovalDetail', () => {
     await waitFor(() => {
       expect(screen.getByText('agent is paused; cannot approve intent')).toBeInTheDocument();
     });
+  });
+
+  it('shows decision context: enforced threshold, daily spending, result/rule, activity link', async () => {
+    const approval = makeApproval();
+    approval.policyDecision = {
+      result: 'requires_approval',
+      reason: 'Amount exceeds approval threshold',
+      rule: 'requireHumanApprovalForAmountAbove',
+      intent: {} as any,
+    };
+    mockApi.approvalDetail.mockResolvedValue({ approval });
+    renderDetail();
+
+    // Enforced threshold (25), not the decorative approvalThreshold (999);
+    // amount 50 exceeds it by 25.
+    expect(await screen.findByText(/Approval threshold: 25 XLM — exceeds the threshold by 25 XLM/)).toBeInTheDocument();
+    expect(screen.queryByText(/999/)).not.toBeInTheDocument();
+    expect(mockApi.getPolicy).toHaveBeenCalledWith('agent-a');
+
+    // Daily spending for the intent asset.
+    expect(screen.getByText(/Used today: 10 of 100 XLM · Remaining: 90 XLM/)).toBeInTheDocument();
+    expect(screen.getByText(/Remaining after approval: 40 XLM/)).toBeInTheDocument();
+    expect(mockApi.getAgentSpending).toHaveBeenCalledWith('agent-a');
+
+    // Policy decision result (human wording) and rule, not only reason.
+    expect(screen.getByText('Result: Requires Approval')).toBeInTheDocument();
+    expect(screen.getByText('Rule: requireHumanApprovalForAmountAbove')).toBeInTheDocument();
+    expect(screen.getByText('Amount exceeds approval threshold')).toBeInTheDocument();
+
+    // Activity reference links to the activity detail page.
+    const links = screen.getAllByRole('link').filter(
+      (a) => a.getAttribute('href') === '/agents/agent-a/activity/act-1',
+    );
+    expect(links.length).toBeGreaterThan(0);
+  });
+
+  it('degrades to unavailable notes when policy/spending fail, without blocking the decision', async () => {
+    mockApi.approvalDetail.mockResolvedValue({ approval: makeApproval() });
+    mockApi.getPolicy.mockRejectedValue(new Error('policy down'));
+    mockApi.getAgentSpending.mockRejectedValue(new Error('spending down'));
+    mockApi.approve.mockResolvedValue({});
+    renderDetail();
+
+    expect(await screen.findByText('Approval threshold unavailable')).toBeInTheDocument();
+    expect(screen.getByText('Daily spending unavailable')).toBeInTheDocument();
+
+    const approve = screen.getByRole('button', { name: 'Approve' });
+    expect(approve).toBeEnabled();
+    fireEvent.click(approve);
+    await waitFor(() => expect(mockApi.approve).toHaveBeenCalledWith('aprv-1'));
   });
 });
