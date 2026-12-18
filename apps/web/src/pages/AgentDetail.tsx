@@ -113,7 +113,7 @@ function AgentHeader({
         <h1>{agent.displayName}</h1>
         <div className="agent-header-meta">
           <span className={`badge ${statusClass}`}>{agent.status}</span>
-          <code className="agent-address">{agent.stellarAddress.slice(0, 12)}...</code>
+          <span className="agent-address"><code>{agent.stellarAddress.slice(0, 12)}...</code><small className="muted">Display only — transactions use the shared server signer account.</small></span>
           <span className="muted">ID: {agent.id.slice(0, 8)}</span>
         </div>
       </div>
