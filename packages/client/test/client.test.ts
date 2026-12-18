@@ -61,7 +61,7 @@ test("every documented client route uses the expected method and path", async ()
     { call: () => client.health(), method: "GET", path: "/health" },
     { call: () => client.healthReady(), method: "GET", path: "/health/ready" },
     { call: () => client.createAgent({ displayName: "bot" }), method: "POST", path: "/agents" },
-    { call: () => client.listAgents({ limit: 10, offset: 2 }), method: "GET", path: "/agents?limit=10&offset=2" },
+    { call: () => client.listAgents({ capability: "payment", limit: 50 }), method: "GET", path: "/agents?capability=payment&limit=50" },
     { call: () => client.getAgent("agent id"), method: "GET", path: "/agents/agent%20id" },
     { call: () => client.updateAgentStatus("a", "paused"), method: "PATCH", path: "/agents/a/status" },
     { call: () => client.submitIntent("a", intent, { idempotencyKey: "key-1" }), method: "POST", path: "/agents/a/intents" },
