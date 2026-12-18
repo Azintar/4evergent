@@ -10,6 +10,7 @@ export class AgentScheduler {
   private clock: () => Date;
   private intervalMs: number;
   private maxLatenessMs: number;
+  private readonly inFlightScheduleIds = new Set<string>();
 
   constructor(
     private scheduleStore: {
@@ -48,6 +49,20 @@ export class AgentScheduler {
 
   isRunning(): boolean {
     return this.running;
+  }
+
+  /** Wait until every callback already started by the scheduler has settled. */
+  async drain(): Promise<void> {
+    while (this.inFlightScheduleIds.size > 0) {
+      await new Promise<void>((resolve) => setTimeout(resolve, 10));
+    }
+  }
+
+  /** Schedule IDs still executing when the shared shutdown deadline expires. */
+  logInterruptedCallbacks(): void {
+    for (const scheduleId of this.inFlightScheduleIds) {
+      console.error(`[scheduler] schedule ${scheduleId} interrupted: shutdown drain allowance expired`);
+    }
   }
 
   async runDue(nowIso?: string): Promise<number> {
@@ -143,6 +158,7 @@ export class AgentScheduler {
 
     const nowDate = new Date(nowIso);
 
+    this.inFlightScheduleIds.add(schedule.id);
     try {
       await this.executeCallback(schedule, { executedAt: nowIso });
 
@@ -184,6 +200,8 @@ export class AgentScheduler {
         );
       }
       throw err;
+    } finally {
+      this.inFlightScheduleIds.delete(schedule.id);
     }
   }
 }

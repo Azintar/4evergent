@@ -2755,6 +2755,8 @@ export async function createApiServer(options: ServerOptions) {
             completed = true;
             clearInterval(idleInterval);
             drainTimer = null;
+            // Scheduler callbacks bypass the execution queue; report those still running.
+            scheduler?.logInterruptedCallbacks();
             // 3. Force-close remaining connections and terminate outstanding work after timeout expires.
             server.closeAllConnections?.();
             executionQueue?.abortInFlight();
@@ -2770,8 +2772,10 @@ export async function createApiServer(options: ServerOptions) {
           server.close(() => r());
         });
         const queueDrain = executionQueue ? executionQueue.drain(drainTimeout) : Promise.resolve();
+        // Scheduled callbacks run outside the queue; share the same shutdown window.
+        const schedulerDrain = scheduler ? scheduler.drain() : Promise.resolve();
 
-        Promise.all([httpClose, queueDrain])
+        Promise.all([httpClose, queueDrain, schedulerDrain])
           .then(() => {
             closeDatabase();
             finish();
