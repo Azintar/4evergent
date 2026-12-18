@@ -19,6 +19,8 @@
 
 ## Key Management
 
+**Current signer architecture:** The server creates one `TestnetLocalSigner` and injects it into the API. All agents' transactions are signed from this shared server-held Stellar account. An agent's optional `stellarAddress` is display-only metadata, not an individual signing key or transaction source. Per-agent signer implementations are deferred.
+
 - **Never**: private keys in source code, environment example files, frontend code, logs, or tests.
 - **Server-side**: keys loaded from a secrets manager or KMS at runtime, never committed.
 - **Testnet (development only)**: `TestnetLocalSigner` loads a secret key from the `STELLAR_TESTNET_SECRET_KEY` environment variable. It is testnet-only, never committed, never exposed through the API, and never logged.
@@ -54,6 +56,8 @@ interface Signer {
 ```
 
 The pipeline holds a `Signer` reference at construction time. The LLM layer never receives one. The interface exposes only the public account ID and network passphrase — never private key material, seeds, or mnemonics.
+
+The current server injects one signer shared across agents. Consequently, agent records do not isolate account balances, sequence numbers, or signing authority. `stellarAddress` is display metadata only; per-agent signers, user wallets, hardware signers, and KMS-backed signers are not currently implemented.
 
 `TestnetLocalSigner` is **development infrastructure**, not the final wallet architecture. It exists for controlled testing against the Stellar testnet. Production implementations will include:
 - `UserWalletSigner` — user-custodied wallet signing (e.g., WalletConnect / xBull / Freighter)
