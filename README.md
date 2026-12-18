@@ -2,7 +2,7 @@
 
 **4evergent** — Autonomous AI Agents on Stellar.
 
-An open-source framework for deploying AI agents that hold permissioned Stellar wallets and execute on-chain actions through a deterministic authorization pipeline. The agent's LLM proposes *intents*, and an independent policy engine decides whether each intent is allowed, denied, or requires human approval.
+An open-source framework for deploying AI agents that execute on-chain actions through a deterministic authorization pipeline. All agents currently transact through one server-held Stellar signer account; per-agent signers are not implemented. The agent's LLM proposes *intents*, and an independent policy engine decides whether each intent is allowed, denied, or requires human approval.
 
 > **Testnet-first.** No mainnet assumptions in the MVP. No project token. No speculative tokenomics.
 
@@ -25,7 +25,7 @@ An open-source framework for deploying AI agents that hold permissioned Stellar 
 
 ## What 4evergent is
 
-4evergent is a framework for running AI agents — software entities with an LLM-driven decision layer — that can act on the Stellar network. Each agent has a persistent identity, a Stellar address, and a set of declared capabilities.
+4evergent is a framework for running AI agents — software entities with an LLM-driven decision layer — that can act on the Stellar network. Each agent has a persistent identity and declared capabilities. The current implementation uses one server-held Stellar signer account shared by every agent. An agent's optional `stellarAddress` is display-only metadata and does not determine the transaction source. Per-agent signers are not implemented.
 
 The key invariant: **the LLM never holds unrestricted authority over a wallet.** The LLM produces a strongly typed intent. That intent flows through:
 
@@ -106,7 +106,7 @@ Key guarantees:
 - **Explicit allowlists**: assets, destinations, contract IDs, and transaction types are deny-by-default.
 - **Spending limits**: per-transaction and per-day ceilings per asset.
 - **Approval thresholds**: amounts above a configurable limit require human approval.
-- **Key management**: private keys never in source, env examples, logs, or tests.
+- **Key management**: one server-held signer account is shared by all agents; private keys never appear in source, env examples, logs, or tests. Per-agent signers are deferred.
 - **Frontend/backend trust boundary**: the frontend never receives secret material; all signing happens server-side through a hardened path.
 - **API authentication**: development mode auto-authenticates a single owner; production mode requires `Authorization: Bearer <key>` with keys configured server-side via `API_KEYS` (format `key:ownerId[:subject]`, comma-separated). See [docs/security-model.md](docs/security-model.md) — API Authentication.
 
