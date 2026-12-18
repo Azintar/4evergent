@@ -33,7 +33,7 @@ type Kind = 'flow' | 'policy' | 'gate' | 'chain' | 'record';
 type Stage = { label: string; desc: string; kind: Kind };
 
 const STAGES: Stage[] = [
-  { label: 'Agent', desc: 'Identity + Stellar address', kind: 'flow' },
+  { label: 'Agent', desc: 'Identity + capabilities', kind: 'flow' },
   { label: 'Intent', desc: 'Typed payment or trustline', kind: 'flow' },
   { label: 'Policy', desc: 'Deterministic rule check', kind: 'policy' },
   { label: 'Approval', desc: 'Human gate above threshold', kind: 'gate' },
@@ -46,7 +46,7 @@ const STAGES: Stage[] = [
 type CapKey = 'agent' | 'policy' | 'intent' | 'simulation' | 'approval' | 'execution' | 'schedule' | 'audit';
 
 const CAPABILITIES: { k: CapKey; title: string; line: string }[] = [
-  { k: 'agent', title: 'Agents', line: 'Persistent identity, Stellar address and a capability set.' },
+  { k: 'agent', title: 'Agents', line: 'Persistent identity and capabilities; all agents share the server signer account.' },
   { k: 'policy', title: 'Policies', line: 'Tx and daily limits, allowed assets, destinations and contracts.' },
   { k: 'intent', title: 'Intents', line: 'Schema-typed payment and trustline requests.' },
   { k: 'simulation', title: 'Simulation', line: 'Fee, operations and warnings before any signature.' },
@@ -334,7 +334,7 @@ export default function Landing() {
                 <p className="lp-sub">Policy, identity and compliance — always on.</p>
                 <ul className="lp-checks">
                   <li>Deterministic policy engine</li>
-                  <li>Permissioned wallets</li>
+                  <li>Shared server-side Stellar signer with policy-gated actions</li>
                   <li>Audit &amp; observability</li>
                 </ul>
               </div>
