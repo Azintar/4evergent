@@ -125,7 +125,7 @@ export default function Agents() {
         <div className="table-wrapper">
           <table className="table">
             <thead>
-              <tr><th>Name</th><th>Address</th><th>Capabilities</th><th>Status</th><th>Actions</th></tr>
+              <tr><th>Name</th><th>Stellar address (display only)</th><th>Capabilities</th><th>Status</th><th>Actions</th></tr>
             </thead>
             <tbody>
               {agents.map((a) => (
@@ -135,7 +135,7 @@ export default function Agents() {
                       {a.displayName}
                     </Link>
                   </td>
-                  <td><code>{a.stellarAddress}</code></td>
+                  <td><code>{a.stellarAddress}</code><div className="field-hint">Display only — transactions use the shared server signer account.</div></td>
                   <td>{a.capabilities.join(', ')}</td>
                   <td><StatusBadge status={a.status} /></td>
                   <td>
@@ -152,6 +152,7 @@ export default function Agents() {
         <div className="modal-backdrop" onClick={() => setShowCreate(false)}>
           <div className="modal" role="dialog" aria-modal="true" aria-labelledby={titleId} ref={modalRef} onClick={(e) => e.stopPropagation()}>
             <h2 id={titleId}>Create Agent</h2>
+            <p className="field-hint">All agents use the shared server signer account. Any Stellar address shown for an agent is display-only and does not control transaction signing.</p>
             <form onSubmit={handleCreate}>
               <div className="field">
                 <label htmlFor="agent-name">Name</label>
