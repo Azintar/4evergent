@@ -245,6 +245,8 @@ outside this readiness contract.
 
 Create an agent. Auth: any authenticated owner.
 
+**Signer model:** All agents currently transact through one server-held Stellar signer account. The optional `stellarAddress` field is display-only metadata; it does not select the transaction source or provide a per-agent wallet. Per-agent signers are not implemented.
+
 Body: `{ "displayName": string (required, ≤100 chars, trimmed), "description"?: string (optional, ≤500 chars), "capabilities"?: string[] (optional, ≤32 entries, each ≤32 chars, trimmed, non-empty, unique), "stellarAddress"?: string }`
 
 - `201` → `{ "agent": AgentRecord }` (bound to caller's `ownerId`)
