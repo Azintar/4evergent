@@ -267,18 +267,22 @@ export class Client {
     return this.request<{ agent: Agent }>("/agents", { method: "POST", body: JSON.stringify(body) });
   }
 
-  listAgents(options: RequestOptions = {}): Promise<{
+  listAgents(options: { capability?: string; limit?: number } = {}): Promise<{
     agents: AgentSummary[];
     hasMore: boolean;
     truncated: boolean;
     total: number;
   }> {
+    const params = new URLSearchParams();
+    if (options.capability !== undefined) params.set("capability", options.capability);
+    if (options.limit !== undefined) params.set("limit", String(options.limit));
+    const query = params.toString();
     return this.request<{
       agents: AgentSummary[];
       hasMore: boolean;
       truncated: boolean;
       total: number;
-    }>(withPagination("/agents", options));
+    }>(`/agents${query ? `?${query}` : ""}`);
   }
 
   getAgent(agentId: string): Promise<AgentDetails> {
